@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.2.0"
-	version    = "Beta 5.2"
+	versionNum = "5.2.1"
+	version    = "Beta 5.2.1"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -89,9 +89,10 @@ type app struct {
 	arrDesde    int // fila pulsada, -1 si ninguna
 	arrastrando bool
 
-	actPunto  *walk.Label
-	actLink   *walk.LinkLabel
+	actBtn    *walk.CustomWidget
+	actFont   *walk.Font
 	actEstado estadoAct
+	actTexto  string
 	actInfo   *actualizador.Info
 }
 
@@ -128,6 +129,10 @@ func main() {
 		Children: []Widget{
 			Label{Text: "Añade PDF o imágenes JPG/PNG, o una carpeta (también arrastrándolos aquí), ordénalos y pulsa \"Unir PDF\". A la derecha ves cómo quedará el resultado."},
 			HSplitter{
+				// La lista y el visor se quedan con todo el alto sobrante. Sin esto,
+				// la librería reparte el sobrante a partes iguales con la fila del
+				// indicador (que también "quiere crecer") y lo que esta no usa queda vacío.
+				StretchFactor: 1000,
 				Children: []Widget{
 					// Columna izquierda: lista y botones.
 					Composite{
@@ -193,19 +198,18 @@ func main() {
 				},
 			},
 			Composite{
-				Layout: HBox{MarginsZero: true, Spacing: 3},
+				// Alto fijo para la fila del indicador de actualización.
+				MaxSize: Size{Height: 16},
+				Layout:  HBox{MarginsZero: true},
 				Children: []Widget{
-					Label{
-						AssignTo:  &a.actPunto,
-						Text:      "●",
-						Font:      Font{PointSize: 7},
-						TextColor: walk.RGB(170, 170, 170),
-					},
-					LinkLabel{
-						AssignTo:        &a.actLink,
-						Text:            "Comprobando…",
-						Font:            Font{PointSize: 7},
-						OnLinkActivated: a.onLinkAct,
+					CustomWidget{
+						AssignTo:            &a.actBtn,
+						MinSize:             Size{Width: 150, Height: 14},
+						MaxSize:             Size{Width: 150, Height: 14},
+						ClearsBackground:    true,
+						InvalidatesOnResize: true,
+						PaintPixels:         a.pintarBotonAct,
+						OnMouseDown:         a.onClickAct,
 					},
 					HSpacer{},
 					Label{

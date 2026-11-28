@@ -1,4 +1,4 @@
-# Unir PDF (Beta 5.2)
+# Unir PDF (Beta 5.2.1)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes JPG y PNG en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
@@ -26,10 +26,10 @@ También puedes soltar varios PDF directamente sobre el icono del `.exe`.
 ## Actualizaciones
 En la esquina inferior izquierda hay un indicador discreto (un punto de color con un texto corto):
 
-- **Verde** "Actualizado": tienes la última versión.
-- **Amarillo** enlace "Actualizar a Beta X": clic y la app descarga la nueva versión, comprueba su huella SHA-256,
+- **Verde** "Actualizado": tienes la última versión (clic para volver a comprobar).
+- **Amarillo** "Actualizar a Beta X": clic y la app descarga la nueva versión, comprueba su huella SHA-256,
   reemplaza el `.exe` y se reinicia sola conservando la lista de archivos.
-- **Gris**: comprobando, o "Sin conexión · reintentar".
+- **Gris**: comprobando, o sin conexión (clic para reintentar).
 
 La app consulta [`descarga/version.json`](descarga/version.json) al abrirse y cada 6 horas.
 Si el programa está en una carpeta protegida (p. ej. `C:\Program Files`), ofrece descargar la versión nueva con el navegador.
