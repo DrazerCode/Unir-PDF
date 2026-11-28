@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.1.1"
-	version    = "Beta 5.1.1"
+	versionNum = "5.1.2"
+	version    = "Beta 5.1.2"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -186,7 +186,10 @@ func main() {
 				},
 			},
 			Composite{
-				Layout: HBox{MarginsZero: true},
+				// Altura fija: el indicador de actualización es un CustomWidget, que por
+				// defecto quiere crecer y le quitaba espacio a la lista y al visor.
+				MaxSize: Size{Height: 16},
+				Layout:  HBox{MarginsZero: true},
 				Children: []Widget{
 					CustomWidget{
 						AssignTo:            &a.actBtn,
