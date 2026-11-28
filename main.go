@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.1.3"
-	version    = "Beta 5.1.3"
+	versionNum = "5.2.0"
+	version    = "Beta 5.2"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -85,6 +85,10 @@ type app struct {
 	bitmap           *walk.Bitmap
 
 	// Botón de actualización (ver actualizar.go).
+	// Arrastrar para reordenar (ver arrastrar.go).
+	arrDesde    int // fila pulsada, -1 si ninguna
+	arrastrando bool
+
 	actPunto  *walk.Label
 	actLink   *walk.LinkLabel
 	actEstado estadoAct
@@ -102,9 +106,10 @@ func init() {
 
 func main() {
 	a := &app{
-		model:   &fileModel{pages: map[string]int{}, errs: map[string]string{}},
-		curFile: -1,
-		conv:    conversor.NuevaCache(),
+		model:    &fileModel{pages: map[string]int{}, errs: map[string]string{}},
+		curFile:  -1,
+		arrDesde: -1,
+		conv:     conversor.NuevaCache(),
 	}
 
 	navBtn := func(assign **walk.PushButton, text string, f func()) PushButton {
@@ -133,6 +138,9 @@ func main() {
 								AssignTo:              &a.lb,
 								Model:                 a.model,
 								OnCurrentIndexChanged: a.onSelect,
+								OnMouseDown:           a.onListaMouseDown,
+								OnMouseMove:           a.onListaMouseMove,
+								OnMouseUp:             a.onListaMouseUp,
 							},
 							Composite{
 								Layout: VBox{MarginsZero: true},
@@ -532,6 +540,9 @@ func (a *app) locate(g int) (file, page int) {
 
 // onSelect se ejecuta al seleccionar un archivo: muestra su primera página.
 func (a *app) onSelect() {
+	if a.navigating || a.arrastrando { // al arrastrar, la vista previa espera a que se suelte
+		return
+	}
 	if a.navigating {
 		return
 	}
