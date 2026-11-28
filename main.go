@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.1.2"
-	version    = "Beta 5.1.2"
+	versionNum = "5.1.3"
+	version    = "Beta 5.1.3"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -85,10 +85,9 @@ type app struct {
 	bitmap           *walk.Bitmap
 
 	// Botón de actualización (ver actualizar.go).
-	actBtn    *walk.CustomWidget
-	actFont   *walk.Font
+	actPunto  *walk.Label
+	actLink   *walk.LinkLabel
 	actEstado estadoAct
-	actTexto  string
 	actInfo   *actualizador.Info
 }
 
@@ -186,19 +185,19 @@ func main() {
 				},
 			},
 			Composite{
-				// Altura fija: el indicador de actualización es un CustomWidget, que por
-				// defecto quiere crecer y le quitaba espacio a la lista y al visor.
-				MaxSize: Size{Height: 16},
-				Layout:  HBox{MarginsZero: true},
+				Layout: HBox{MarginsZero: true, Spacing: 3},
 				Children: []Widget{
-					CustomWidget{
-						AssignTo:            &a.actBtn,
-						MinSize:             Size{Width: 150, Height: 14},
-						MaxSize:             Size{Width: 150, Height: 14},
-						ClearsBackground:    true,
-						InvalidatesOnResize: true,
-						PaintPixels:         a.pintarBotonAct,
-						OnMouseDown:         a.onClickAct,
+					Label{
+						AssignTo:  &a.actPunto,
+						Text:      "●",
+						Font:      Font{PointSize: 7},
+						TextColor: walk.RGB(170, 170, 170),
+					},
+					LinkLabel{
+						AssignTo:        &a.actLink,
+						Text:            "Comprobando…",
+						Font:            Font{PointSize: 7},
+						OnLinkActivated: a.onLinkAct,
 					},
 					HSpacer{},
 					Label{

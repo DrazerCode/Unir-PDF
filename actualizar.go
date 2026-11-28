@@ -1,10 +1,11 @@
 package main
 
 // Indicador de actualización (esquina inferior izquierda): un punto de color
-// con un texto corto.
-//   verde    = "Actualizado" (clic: volver a comprobar)
-//   amarillo = "Actualizar a Beta X" (clic: descargarla, instalarla y reiniciar)
-//   gris     = comprobando, o sin conexión (clic: reintentar)
+// y un texto corto. Son una etiqueta y un enlace normales, que nunca crecen,
+// así que no quitan espacio a la lista ni al visor.
+//   verde    = "Actualizado"
+//   amarillo = enlace "Actualizar a Beta X" (descarga, instala y reinicia)
+//   gris     = "Comprobando…" o "Sin conexión · reintentar"
 
 import (
 	"context"
@@ -31,46 +32,26 @@ const (
 
 const intervaloComprobacion = 6 * time.Hour
 
-// pintarBotonAct dibuja un indicador discreto: un punto de color y un texto
-// corto en letra pequeña.
-func (a *app) pintarBotonAct(c *walk.Canvas, _ walk.Rectangle) error {
-	punto, texto := walk.RGB(170, 170, 170), walk.RGB(110, 110, 110)
-	switch a.actEstado {
-	case actAlDia:
-		punto = walk.RGB(40, 160, 70)
-	case actDisponible, actDescargando:
-		punto, texto = walk.RGB(235, 175, 0), walk.RGB(150, 105, 0)
-	}
-	b := a.actBtn.ClientBoundsPixels()
-	dpi := a.actBtn.DPI()
-	d := 9 * dpi / 96 // diámetro del punto
-	brush, err := walk.NewSolidColorBrush(punto)
-	if err != nil {
-		return err
-	}
-	defer brush.Dispose()
-	if err := c.FillEllipsePixels(brush, walk.Rectangle{X: b.X + 1, Y: b.Y + (b.Height-d)/2, Width: d, Height: d}); err != nil {
-		return err
-	}
-	font := a.actFont
-	if font == nil {
-		font = a.actBtn.Font()
-	}
-	tb := walk.Rectangle{X: b.X + d + 6*dpi/96, Y: b.Y, Width: b.Width - d - 6*dpi/96, Height: b.Height}
-	return c.DrawTextPixels(a.actTexto, font, texto, tb, walk.TextLeft|walk.TextVCenter|walk.TextSingleLine|walk.TextEndEllipsis)
-}
-
+// setEstadoAct pinta el punto y pone el texto. El texto puede llevar un
+// enlace <a>...</a>, que es la parte en la que se puede hacer clic.
 func (a *app) setEstadoAct(e estadoAct, texto, ayuda string) {
-	a.actEstado, a.actTexto = e, texto
-	a.actBtn.SetToolTipText(ayuda)
-	a.actBtn.Invalidate()
+	a.actEstado = e
+	color := walk.RGB(170, 170, 170) // gris: comprobando / sin conexión
+	switch e {
+	case actAlDia:
+		color = walk.RGB(40, 160, 70)
+	case actDisponible, actDescargando:
+		color = walk.RGB(235, 175, 0)
+	}
+	a.actPunto.SetTextColor(color)
+	a.actLink.SetText(texto)
+	a.actLink.SetToolTipText(ayuda)
+	a.actPunto.SetToolTipText(ayuda)
 }
 
 // iniciarActualizador limpia restos de una actualización anterior y comprueba
 // si hay versión nueva al arrancar y cada pocas horas.
 func (a *app) iniciarActualizador() {
-	a.actFont, _ = walk.NewFont("Segoe UI", 7, 0)
-	a.actBtn.SetCursor(walk.CursorHand())
 	if exe, err := ejecutable(); err == nil {
 		go actualizador.LimpiarAntiguo(exe)
 	}
@@ -87,14 +68,12 @@ func (a *app) iniciarActualizador() {
 	}()
 }
 
-func (a *app) onClickAct(x, y int, button walk.MouseButton) {
-	if button != walk.LeftButton {
-		return
-	}
+// onLinkAct se ejecuta al pulsar el enlace del indicador.
+func (a *app) onLinkAct(*walk.LinkLabelLink) {
 	switch a.actEstado {
 	case actDisponible:
 		a.actualizar()
-	case actAlDia, actError:
+	case actError:
 		a.comprobar()
 	}
 }
@@ -107,16 +86,16 @@ func (a *app) comprobar() {
 		a.mw.Synchronize(func() {
 			switch {
 			case err != nil:
-				a.setEstadoAct(actError, "Sin conexión",
+				a.setEstadoAct(actError, "Sin conexión · <a>reintentar</a>",
 					"No se pudo comprobar si hay versión nueva ("+err.Error()+"). Clic para reintentar.")
 			case actualizador.EsMasNueva(info.Version, versionNum):
 				a.actInfo = info
-				a.setEstadoAct(actDisponible, "Actualizar a "+info.Nombre,
+				a.setEstadoAct(actDisponible, "<a>Actualizar a "+info.Nombre+"</a>",
 					fmt.Sprintf("Tienes la %s. Haz clic para descargar la %s (%.0f MB); la app se reiniciará sola y conservará la lista de archivos.",
 						version, info.Nombre, float64(info.Tamano)/1e6))
 			default:
 				a.setEstadoAct(actAlDia, "Actualizado",
-					"Tienes la última versión ("+version+"). Clic para volver a comprobar.")
+					"Tienes la última versión ("+version+").")
 			}
 		})
 	}()
@@ -156,7 +135,7 @@ func (a *app) actualizar() {
 func (a *app) terminarActualizacion(exe string, info *actualizador.Info, err error) {
 	if err != nil {
 		a.mw.SetEnabled(true)
-		a.setEstadoAct(actDisponible, "Actualizar a "+info.Nombre, "Clic para descargar e instalar la "+info.Nombre)
+		a.setEstadoAct(actDisponible, "<a>Actualizar a "+info.Nombre+"</a>", "Clic para descargar e instalar la "+info.Nombre)
 		if err == actualizador.ErrSinPermiso {
 			if walk.MsgBox(a.mw, "Actualizar",
 				"No se puede actualizar automáticamente porque el programa está en una carpeta protegida:\n\n"+
