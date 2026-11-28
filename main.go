@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.1.0"
-	version    = "Beta 5.1"
+	versionNum = "5.1.1"
+	version    = "Beta 5.1.1"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -190,8 +190,8 @@ func main() {
 				Children: []Widget{
 					CustomWidget{
 						AssignTo:            &a.actBtn,
-						MinSize:             Size{Width: 340, Height: 22},
-						MaxSize:             Size{Width: 340, Height: 22},
+						MinSize:             Size{Width: 150, Height: 14},
+						MaxSize:             Size{Width: 150, Height: 14},
 						ClearsBackground:    true,
 						InvalidatesOnResize: true,
 						PaintPixels:         a.pintarBotonAct,
