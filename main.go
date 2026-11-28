@@ -24,7 +24,7 @@ import (
 	"unirpdf/visor"
 )
 
-const version = "Beta 4.0.3"
+const version = "Beta 5.0"
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
 const renderW, renderH = 1000, 1400
@@ -110,7 +110,7 @@ func main() {
 			a.addFiles(files)
 		},
 		Children: []Widget{
-			Label{Text: "Añade PDF o imágenes JPG, o una carpeta (también arrastrándolos aquí), ordénalos y pulsa \"Unir PDF\". A la derecha ves cómo quedará el resultado."},
+			Label{Text: "Añade PDF o imágenes JPG/PNG, o una carpeta (también arrastrándolos aquí), ordénalos y pulsa \"Unir PDF\". A la derecha ves cómo quedará el resultado."},
 			HSplitter{
 				Children: []Widget{
 					// Columna izquierda: lista y botones.
@@ -267,14 +267,14 @@ func (a *app) addFiles(files []string) {
 	a.refresh(len(a.model.paths) - 1)
 	a.countPages()
 	if skipped > 0 {
-		walk.MsgBox(a.mw, "Aviso", fmt.Sprintf("Se ignoraron %d archivo(s) que no son PDF ni JPG.", skipped), walk.MsgBoxIconWarning)
+		walk.MsgBox(a.mw, "Aviso", fmt.Sprintf("Se ignoraron %d archivo(s) que no son PDF, JPG ni PNG.", skipped), walk.MsgBoxIconWarning)
 	}
 }
 
 func (a *app) onAdd() {
 	dlg := &walk.FileDialog{
-		Title:  "Selecciona archivos PDF o imágenes JPG",
-		Filter: "PDF e imágenes JPG (*.pdf;*.jpg;*.jpeg)|*.pdf;*.jpg;*.jpeg|Archivos PDF (*.pdf)|*.pdf|Imágenes JPG (*.jpg;*.jpeg)|*.jpg;*.jpeg",
+		Title:  "Selecciona archivos PDF o imágenes JPG/PNG",
+		Filter: "PDF e imágenes (*.pdf;*.jpg;*.jpeg;*.png)|*.pdf;*.jpg;*.jpeg;*.png|Archivos PDF (*.pdf)|*.pdf|Imágenes JPG (*.jpg;*.jpeg)|*.jpg;*.jpeg|Imágenes PNG (*.png)|*.png",
 	}
 	if ok, err := dlg.ShowOpenMultiple(a.mw); err != nil || !ok {
 		return
@@ -283,7 +283,7 @@ func (a *app) onAdd() {
 }
 
 func (a *app) onAddFolder() {
-	const titulo = "Selecciona una carpeta con archivos PDF o JPG"
+	const titulo = "Selecciona una carpeta con archivos PDF, JPG o PNG"
 	// Selector moderno de Windows, abierto en el Escritorio.
 	dir, ok, err := selector.Carpeta(uintptr(a.mw.Handle()), titulo, selector.Escritorio())
 	if err != nil { // si no está disponible, el selector clásico
@@ -298,7 +298,7 @@ func (a *app) onAddFolder() {
 	}
 	found := pdfsInFolder(dir)
 	if len(found) == 0 {
-		walk.MsgBox(a.mw, "Agregar carpeta", "La carpeta seleccionada no contiene archivos PDF ni JPG.", walk.MsgBoxIconInformation)
+		walk.MsgBox(a.mw, "Agregar carpeta", "La carpeta seleccionada no contiene archivos PDF, JPG ni PNG.", walk.MsgBoxIconInformation)
 		return
 	}
 	a.addFiles(found)
@@ -332,7 +332,7 @@ func (a *app) onClear() {
 	a.refresh(-1)
 }
 
-// pdfsInFolder devuelve los PDF y JPG de una carpeta (sin subcarpetas) en orden
+// pdfsInFolder devuelve los PDF, JPG y PNG de una carpeta (sin subcarpetas) en orden
 // natural: "doc2.pdf" va antes que "doc10.pdf".
 func pdfsInFolder(dir string) []string {
 	entries, err := os.ReadDir(dir)
@@ -640,7 +640,7 @@ func (a *app) setImage(bmp *walk.Bitmap) {
 
 func (a *app) onMerge() {
 	if len(a.model.paths) == 0 || (len(a.model.paths) == 1 && !conversor.EsImagen(a.model.paths[0])) {
-		walk.MsgBox(a.mw, "Unir PDF", "Añade al menos dos archivos (o una imagen JPG para convertirla a PDF).", walk.MsgBoxIconInformation)
+		walk.MsgBox(a.mw, "Unir PDF", "Añade al menos dos archivos (o una imagen JPG/PNG para convertirla a PDF).", walk.MsgBoxIconInformation)
 		return
 	}
 	if bad := a.badCount(); bad > 0 {

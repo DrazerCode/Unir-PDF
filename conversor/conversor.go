@@ -1,4 +1,4 @@
-// Package conversor transforma imágenes JPEG en PDF de una página para poder
+// Package conversor transforma imágenes JPEG y PNG en PDF de una página para poder
 // unirlas junto a los demás PDF.
 package conversor
 
@@ -11,6 +11,7 @@ import (
 	"image"
 	"image/draw"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -23,35 +24,42 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// EsImagen indica si la ruta es un JPEG (por su extensión).
+// EsImagen indica si la ruta es una imagen admitida (JPG, JPEG o PNG) por su extensión.
 func EsImagen(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg":
+	case ".jpg", ".jpeg", ".png":
 		return true
 	}
 	return false
 }
 
-// EsAdmitido indica si la app acepta el archivo (PDF o JPEG).
+// EsAdmitido indica si la app acepta el archivo (PDF, JPG/JPEG o PNG).
 func EsAdmitido(path string) bool {
 	return EsImagen(path) || strings.EqualFold(filepath.Ext(path), ".pdf")
 }
 
-// JPGaPDF convierte la imagen src en un PDF de una página A4 en dst. La hoja se
-// pone vertical u horizontal según la forma de la foto, la imagen se centra
-// ocupando el 95 % de la hoja, y se respeta la orientación EXIF de los móviles.
-func JPGaPDF(src, dst string) error {
+// ImagenAPDF convierte la imagen src (JPEG o PNG) en un PDF de una página A4
+// en dst. La hoja se pone vertical u horizontal según la forma de la imagen,
+// la imagen se centra ocupando el 95 % de la hoja, se respeta la orientación
+// EXIF de las fotos de móvil y las zonas transparentes de los PNG quedan en blanco.
+func ImagenAPDF(src, dst string) error {
 	data, err := os.ReadFile(src)
 	if err != nil {
 		return err
 	}
-	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return errors.New("no es una imagen JPEG válida")
+	// Se identifica por el contenido, no por la extensión: así también
+	// funciona un PNG guardado como .jpg o al revés.
+	var w, h int
+	esJPEG := false
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(data)); err == nil {
+		w, h, esJPEG = cfg.Width, cfg.Height, true
+	} else if cfg, err := png.DecodeConfig(bytes.NewReader(data)); err == nil {
+		w, h = cfg.Width, cfg.Height
+	} else {
+		return errors.New("no es una imagen JPG o PNG válida")
 	}
-	w, h := cfg.Width, cfg.Height
 
-	if o := orientacionEXIF(data); o >= 2 && o <= 8 {
+	if o := orientacionEXIF(data); esJPEG && o >= 2 && o <= 8 {
 		img, err := jpeg.Decode(bytes.NewReader(data))
 		if err != nil {
 			return errors.New("no se pudo leer la imagen JPEG")
@@ -227,7 +235,7 @@ func (c *Cache) PDF(path string) (string, error) {
 	}
 	c.n++
 	out := filepath.Join(c.dir, fmt.Sprintf("imagen%04d.pdf", c.n))
-	if err := JPGaPDF(path, out); err != nil {
+	if err := ImagenAPDF(path, out); err != nil {
 		return "", err
 	}
 	c.m[key] = out
