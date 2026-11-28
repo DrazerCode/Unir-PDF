@@ -18,13 +18,18 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 
+	"unirpdf/actualizador"
 	"unirpdf/conversor"
 	"unirpdf/nombre"
 	"unirpdf/selector"
 	"unirpdf/visor"
 )
 
-const version = "Beta 5.0"
+// versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
+const (
+	versionNum = "5.1.0"
+	version    = "Beta 5.1"
+)
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
 const renderW, renderH = 1000, 1400
@@ -78,6 +83,13 @@ type app struct {
 	navigating       bool
 	cancelRender     context.CancelFunc
 	bitmap           *walk.Bitmap
+
+	// Botón de actualización (ver actualizar.go).
+	actBtn    *walk.CustomWidget
+	actFont   *walk.Font
+	actEstado estadoAct
+	actTexto  string
+	actInfo   *actualizador.Info
 }
 
 func init() {
@@ -176,6 +188,15 @@ func main() {
 			Composite{
 				Layout: HBox{MarginsZero: true},
 				Children: []Widget{
+					CustomWidget{
+						AssignTo:            &a.actBtn,
+						MinSize:             Size{Width: 340, Height: 22},
+						MaxSize:             Size{Width: 340, Height: 22},
+						ClearsBackground:    true,
+						InvalidatesOnResize: true,
+						PaintPixels:         a.pintarBotonAct,
+						OnMouseDown:         a.onClickAct,
+					},
 					HSpacer{},
 					Label{
 						Text:      "APP desarrollada por TMO Martin Paves Ibaceta",
@@ -197,10 +218,11 @@ func main() {
 		a.mw.SetIcon(ico)
 	}
 	a.startVisor()
+	a.iniciarActualizador()
 
-	// Archivos pasados como argumentos (p. ej. al soltarlos sobre el .exe).
-	if len(os.Args) > 1 {
-		a.addFiles(os.Args[1:])
+	// Archivos pasados al abrir (o la lista que conservó una actualización).
+	if files := argumentosIniciales(); len(files) > 0 {
+		a.addFiles(files)
 	}
 	a.mw.Run()
 

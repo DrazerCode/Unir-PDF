@@ -1,4 +1,4 @@
-# Unir PDF (Beta 5.0)
+# Unir PDF (Beta 5.1)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes JPG y PNG en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
@@ -23,10 +23,26 @@ Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
 
 También puedes soltar varios PDF directamente sobre el icono del `.exe`.
 
+## Actualizaciones
+En la esquina inferior izquierda hay un botón de estado:
+
+- **Verde** "Actualizado": tienes la última versión (clic para volver a comprobar).
+- **Amarillo** "Nueva versión": clic y la app descarga la nueva versión, comprueba su huella SHA-256,
+  reemplaza el `.exe` y se reinicia sola conservando la lista de archivos.
+- **Gris**: comprobando, o sin conexión (clic para reintentar).
+
+La app consulta [`descarga/version.json`](descarga/version.json) al abrirse y cada 6 horas.
+Si el programa está en una carpeta protegida (p. ej. `C:\Program Files`), ofrece descargar la versión nueva con el navegador.
+
 ## Límites
 No hay límite en el número de archivos. En pruebas se unieron 30, 100 y 500 PDF (2.733 páginas) en menos de 1 segundo,
 y 30 PDF con imágenes (158 MB) en 0,4 s. El único límite práctico es la memoria RAM: se necesita aproximadamente
 el doble del tamaño total de los PDF.
+
+## Publicar una versión nueva
+1. Sube `versionNum` y `version` en `main.go` (p. ej. `"5.2.0"` / `"Beta 5.2"`).
+2. Ejecuta `./publicar.sh`. Compila, sube el `.exe` y después `descarga/version.json`;
+   las apps instaladas verán el botón en amarillo (GitHub puede tardar hasta 5 minutos en mostrar el cambio).
 
 ## Compilar
 Requiere Go 1.24+ (funciona desde Linux, macOS o Windows):
