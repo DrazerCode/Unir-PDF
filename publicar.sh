@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-REPO="DrazerCode/unir-pdf"
+REPO="DrazerCode/Unir-PDF"
 NUM=$(sed -n 's/^\s*versionNum = "\(.*\)"/\1/p' main.go)
 NOMBRE=$(sed -n 's/^\s*version    = "\(.*\)"/\1/p' main.go)
 [ -n "$NUM" ] && [ -n "$NOMBRE" ] || { echo "No encuentro versionNum/version en main.go"; exit 1; }
