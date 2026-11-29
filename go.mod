@@ -3,6 +3,7 @@ module unirpdf
 go 1.26.0
 
 require (
+	github.com/DrazerCode/Actualizador v0.0.0-20261129010604-d4fb20719469
 	github.com/klippa-app/go-pdfium v1.21.5
 	github.com/lxn/walk v0.0.0-20210112085537-c389da54e794
 	github.com/lxn/win v0.0.0-20210218163916-a377121e959e

@@ -14,13 +14,14 @@ import (
 	"time"
 	"unicode"
 
+	act "github.com/DrazerCode/Actualizador"
+	"github.com/DrazerCode/Actualizador/walkui"
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
 	"github.com/lxn/win"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 
-	"unirpdf/actualizador"
 	"unirpdf/conversor"
 	"unirpdf/nombre"
 	"unirpdf/selector"
@@ -29,8 +30,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "7.0.0"
-	version    = "Beta 7.0"
+	versionNum = "7.0.1"
+	version    = "Beta 7.0.1"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -102,13 +103,12 @@ type app struct {
 	arrCancelado bool // se pulsó Esc: ignorar el ratón hasta soltar el botón
 	filaHover    int  // fila bajo el ratón (-1: ninguna), ver filas.go
 
-	// Indicador de actualización (ver actualizar.go).
-	actIV     *walk.ImageView
-	actBmp    *walk.Bitmap
-	actEstado estadoAct
-	actTexto  string
-	actInfo   *actualizador.Info
+	// Indicador de actualización (módulo compartido DrazerCode/Actualizador).
+	ind *walkui.Indicador
 }
+
+// cfgAct identifica la app ante el actualizador: dónde publica sus versiones.
+var cfgAct = act.Config{Repo: "DrazerCode/Unir-PDF", Version: versionNum, App: "UnirPDF"}
 
 func init() {
 	// Una app de ventana (-H windowsgui) no tiene consola y os.Stdout/os.Stderr
@@ -131,6 +131,14 @@ func main() {
 	}
 
 	crearFuentes()
+	a.ind = walkui.Nuevo(cfgAct, walkui.Opciones{
+		NombreVersion: version,
+		Fondo:         &colFondo,
+		Fuente:        fuentePeq,
+		ColorTexto:    &colGris,
+		Estado:        func() []string { return a.model.paths }, // la lista se conserva al actualizar
+		QueConserva:   "la lista de archivos",
+	})
 
 	// Botones planos (ver boton.go).
 	// desc es la descripción de la acción en teclado.go: da la ayuda con el atajo.
@@ -252,7 +260,7 @@ func main() {
 					Composite{
 						Layout: HBox{MarginsZero: true, Spacing: 14},
 						Children: []Widget{
-							ImageView{AssignTo: &a.actIV, Mode: ImageViewModeIdeal, OnMouseUp: a.onClickAct},
+							a.ind.Widget(),
 							Label{AssignTo: &a.status, Text: "0 archivos", TextColor: colGris},
 							HSpacer{},
 							nb(&a.btnUnir, "Unir PDF", "Unir PDF", botonPrincipal, colFondo, a.onMerge),
@@ -290,10 +298,10 @@ func main() {
 		a.mw.SetIcon(ico)
 	}
 	a.startVisor()
-	a.iniciarActualizador()
+	a.ind.Iniciar(a.mw)
 
 	// Archivos pasados al abrir (o la lista que conservó una actualización).
-	if files := argumentosIniciales(); len(files) > 0 {
+	if files := act.ArgumentosIniciales(cfgAct.App); len(files) > 0 {
 		a.addFiles(files)
 	}
 	a.mw.Run()

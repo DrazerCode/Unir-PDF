@@ -1,4 +1,4 @@
-# Unir PDF (Beta 7.0)
+# Unir PDF (Beta 7.0.1)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes (JPG, PNG, TIFF, WEBP y BMP) en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
@@ -51,6 +51,7 @@ En la esquina inferior izquierda hay un indicador discreto (un punto de color co
 - **Gris**: comprobando, o sin conexión (clic para reintentar).
 
 La app consulta [`descarga/version.json`](descarga/version.json) al abrirse y cada 6 horas.
+El actualizador es el módulo compartido [DrazerCode/Actualizador](https://github.com/DrazerCode/Actualizador).
 Si el programa está en una carpeta protegida (p. ej. `C:\Program Files`), ofrece descargar la versión nueva con el navegador.
 
 ## Límites
@@ -59,9 +60,10 @@ y 30 PDF con imágenes (158 MB) en 0,4 s. El único límite práctico es la memo
 el doble del tamaño total de los PDF.
 
 ## Publicar una versión nueva
-1. Sube `versionNum` y `version` en `main.go` (p. ej. `"5.2.0"` / `"Beta 5.2"`).
-2. Ejecuta `./publicar.sh`. Compila, sube el `.exe` y después `descarga/version.json`;
-   las apps instaladas verán el botón en amarillo (GitHub puede tardar hasta 5 minutos en mostrar el cambio).
+1. Sube `versionNum` y `version` en `main.go` (p. ej. `"7.1.0"` / `"Beta 7.1"`).
+2. Ejecuta `./publicar.sh` (configurado en `actualizador.conf`). Pasa las pruebas, compila,
+   sube el `.exe` y después `descarga/version.json`; las apps instaladas verán el aviso en
+   amarillo (GitHub puede tardar hasta 5 minutos en mostrar el cambio).
 
 ## Compilar
 Requiere Go 1.24+ (funciona desde Linux, macOS o Windows):

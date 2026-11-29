@@ -1,3 +1,7 @@
+github.com/DrazerCode/Actualizador v0.0.0-20261129010456-c3afdabd1813 h1:3G20SFHDRYxrL9bPtvIdkV1oV0qz/26bN610v95HUHc=
+github.com/DrazerCode/Actualizador v0.0.0-20261129010456-c3afdabd1813/go.mod h1:XW7bmCcq25JndEO8g4VNku2Gxb22o5LaPHOcANYqdX0=
+github.com/DrazerCode/Actualizador v0.0.0-20261129010604-d4fb20719469 h1:O9qbD1BzoIXYFjG+0i9nesfseBXBIWi1MlWxG3BD9Ns=
+github.com/DrazerCode/Actualizador v0.0.0-20261129010604-d4fb20719469/go.mod h1:XW7bmCcq25JndEO8g4VNku2Gxb22o5LaPHOcANYqdX0=
 github.com/Masterminds/semver/v3 v3.4.0 h1:Zog+i5UMtVoCU8oKka5P7i9q9HgrJeGzI9SA1Xbatp0=
 github.com/Masterminds/semver/v3 v3.4.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJv2v7Vk=
