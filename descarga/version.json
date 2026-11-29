@@ -1,7 +1,7 @@
 {
-  "version": "6.0.0",
-  "nombre": "Beta 6.0",
-  "url": "https://raw.githubusercontent.com/DrazerCode/Unir-PDF/fd8933e5c8315327cea9002f8a6ae86cd45eb3c9/descarga/UnirPDF.exe",
-  "sha256": "4ea57d69b8d4ec6b464d405239f0d3405692322f5c27dd441d64cd4ea533f4db",
-  "tamano": 27969536
+  "version": "6.0.1",
+  "nombre": "Beta 6.0.1",
+  "url": "https://raw.githubusercontent.com/DrazerCode/Unir-PDF/2ae38f1cc88e711f122afc7b9412784e3a4162f8/descarga/UnirPDF.exe",
+  "sha256": "c5ebed417559189ecd4c7e224abff44aa6390e3a2c511756b5ef3cb410c28e78",
+  "tamano": 27986944
 }
