@@ -1,4 +1,4 @@
-# Unir PDF (Beta 6.0)
+# Unir PDF (Beta 6.0.1)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes JPG y PNG en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
@@ -25,6 +25,20 @@ Interfaz con la paleta del icono: cabecera azul, lista y vista previa en tarjeta
    - Si ya existe un archivo con ese nombre, se pregunta antes de reemplazarlo.
 
 También puedes soltar varios PDF directamente sobre el icono del `.exe`.
+
+## Atajos de teclado
+| Atajo | Acción |
+|---|---|
+| Ctrl+O | Añadir archivos |
+| Ctrl+Shift+O | Agregar carpeta |
+| ↑ / ↓ | Moverse por la lista |
+| Ctrl+↑ / Ctrl+↓ | Subir / bajar el archivo seleccionado |
+| Supr | Quitar el archivo seleccionado |
+| Ctrl+Supr | Limpiar la lista (pide confirmación) |
+| Re Pág / Av Pág | Página anterior / siguiente de la vista previa |
+| Ctrl+Inicio / Ctrl+Fin | Primera / última página del resultado |
+| Ctrl+S o Ctrl+U | Unir PDF |
+| F1 | Ver los atajos |
 
 ## Actualizaciones
 En la esquina inferior izquierda hay un indicador discreto (un punto de color con un texto corto):

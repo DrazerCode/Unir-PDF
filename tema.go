@@ -5,8 +5,10 @@ package main
 
 import (
 	"image/color"
+	"syscall"
 
 	"github.com/lxn/walk"
+	"github.com/lxn/win"
 )
 
 var (
@@ -59,22 +61,71 @@ func crearFuentes() {
 func px(v, dpi int) int { return v * dpi / 96 }
 
 // medirTexto devuelve el ancho en píxeles del texto con esa fuente.
+//
+// No se usa Canvas.MeasureTextPixels de walk: no calcula el ancho, devuelve
+// el del rectángulo que se le pasa (eso hizo que en la 6.0 cada botón midiera
+// 10000 px y la ventana no cupiera en la pantalla). Aquí se le pide a Windows
+// el tamaño real con GetTextExtentPoint32 y una fuente idéntica a la de walk.
 func medirTexto(texto string, font *walk.Font, dpi int) int {
-	bmp, err := walk.NewBitmapForDPI(walk.Size{Width: 1, Height: 1}, dpi)
-	if err != nil {
-		return len(texto) * px(7, dpi)
+	aprox := len([]rune(texto)) * px(7, dpi)
+	if font == nil || texto == "" {
+		return aprox
 	}
-	defer bmp.Dispose()
-	c, err := walk.NewCanvasFromImage(bmp)
-	if err != nil {
-		return len(texto) * px(7, dpi)
+	hf := fuenteGDI(font, dpi)
+	if hf == 0 {
+		return aprox
 	}
-	defer c.Dispose()
-	r, _, err := c.MeasureTextPixels(texto, font, walk.Rectangle{Width: 10000, Height: 1000}, walk.TextSingleLine)
-	if err != nil {
-		return len(texto) * px(7, dpi)
+	hdc := win.GetDC(0)
+	if hdc == 0 {
+		return aprox
 	}
-	return r.Width
+	defer win.ReleaseDC(0, hdc)
+	old := win.SelectObject(hdc, win.HGDIOBJ(hf))
+	defer win.SelectObject(hdc, old)
+	u := syscall.StringToUTF16(texto)
+	var sz win.SIZE
+	if !win.GetTextExtentPoint32(hdc, &u[0], int32(len(u)-1), &sz) || sz.CX <= 0 {
+		return aprox
+	}
+	// Por seguridad, nunca más del doble de la estimación.
+	if w := int(sz.CX); w < 2*aprox+px(20, dpi) {
+		return w
+	}
+	return aprox
+}
+
+type claveFuente struct {
+	familia string
+	puntos  int
+	negrita bool
+	dpi     int
+}
+
+var cacheFuentes = map[claveFuente]win.HFONT{}
+
+// fuenteGDI crea (una vez) una fuente de Windows igual a la de walk.
+func fuenteGDI(f *walk.Font, dpi int) win.HFONT {
+	k := claveFuente{f.Family(), f.PointSize(), f.Bold(), dpi}
+	if h, ok := cacheFuentes[k]; ok {
+		return h
+	}
+	var lf win.LOGFONT
+	lf.LfHeight = -win.MulDiv(int32(k.puntos), int32(dpi), 72)
+	lf.LfWeight = win.FW_NORMAL
+	if k.negrita {
+		lf.LfWeight = win.FW_BOLD
+	}
+	lf.LfCharSet = win.DEFAULT_CHARSET
+	lf.LfOutPrecision = win.OUT_TT_PRECIS
+	lf.LfClipPrecision = win.CLIP_DEFAULT_PRECIS
+	lf.LfQuality = win.CLEARTYPE_QUALITY
+	lf.LfPitchAndFamily = win.VARIABLE_PITCH | win.FF_SWISS
+	copy(lf.LfFaceName[:], syscall.StringToUTF16(k.familia))
+	h := win.CreateFontIndirect(&lf)
+	if h != 0 {
+		cacheFuentes[k] = h
+	}
+	return h
 }
 
 // conPincel ejecuta f con un pincel sólido del color dado.

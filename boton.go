@@ -29,6 +29,7 @@ type boton struct {
 	activo   bool       // false = desactivado (gris, sin clic)
 	pulsado  bool
 	alPulsar func()
+	ayuda    string // texto al pasar el ratón (incluye el atajo de teclado)
 }
 
 func nuevoBoton(texto string, estilo estiloBoton, fondo walk.Color, alPulsar func()) *boton {
@@ -52,6 +53,9 @@ func (b *boton) widget() ImageView {
 // iniciar se llama una vez creada la ventana.
 func (b *boton) iniciar() {
 	b.iv.SetCursor(walk.CursorHand())
+	if b.ayuda != "" {
+		b.iv.SetToolTipText(b.ayuda)
+	}
 	b.dibujar()
 }
 
@@ -106,6 +110,9 @@ func (b *boton) dibujar() {
 	}
 	w := medirTexto(b.texto, font, dpi) + px(2*padding, dpi)
 	if m := px(b.anchoMin, dpi); w < m {
+		w = m
+	}
+	if m := px(320, dpi); w > m { // límite de seguridad: ningún botón más ancho que esto
 		w = m
 	}
 	h := px(b.alto, dpi)

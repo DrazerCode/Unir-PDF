@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "6.0.0"
-	version    = "Beta 6.0"
+	versionNum = "6.0.1"
+	version    = "Beta 6.0.1"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -122,16 +122,21 @@ func main() {
 	crearFuentes()
 
 	// Botones planos (ver boton.go).
-	nb := func(dst **boton, texto string, estilo estiloBoton, fondo walk.Color, f func()) ImageView {
+	// desc es la descripción de la acción en teclado.go: da la ayuda con el atajo.
+	nb := func(dst **boton, texto, desc string, estilo estiloBoton, fondo walk.Color, f func()) ImageView {
 		b := nuevoBoton(texto, estilo, fondo, f)
+		b.ayuda = desc
+		if k := atajoDe(desc); k != "" {
+			b.ayuda += " (" + k + ")"
+		}
 		if dst != nil {
 			*dst = b
 		}
 		a.botones = append(a.botones, b)
 		return b.widget()
 	}
-	nav := func(dst **boton, texto string, f func()) ImageView {
-		w := nb(dst, texto, botonNormal, colTarjeta, f)
+	nav := func(dst **boton, texto, desc string, f func()) ImageView {
+		w := nb(dst, texto, desc, botonNormal, colTarjeta, f)
 		(*dst).anchoMin, (*dst).activo = 40, false
 		return w
 	}
@@ -184,14 +189,14 @@ func main() {
 								Composite{
 									Layout: HBox{Margins: Margins{Left: 10, Top: 10, Right: 12, Bottom: 10}, Spacing: 6},
 									Children: []Widget{
-										nb(nil, "+ Añadir", botonPrimario, colTarjeta, a.onAdd),
-										nb(nil, "Agregar carpeta", botonNormal, colTarjeta, a.onAddFolder),
-										nb(nil, "▲", botonNormal, colTarjeta, func() { a.move(-1) }),
-										nb(nil, "▼", botonNormal, colTarjeta, func() { a.move(1) }),
-										nb(nil, "Quitar", botonNormal, colTarjeta, a.onRemove),
-										nb(nil, "Limpiar", botonNormal, colTarjeta, a.onClear),
+										nb(nil, "+ Añadir", "Añadir archivos", botonPrimario, colTarjeta, a.onAdd),
+										nb(nil, "Agregar carpeta", "Agregar carpeta", botonNormal, colTarjeta, a.onAddFolder),
+										nb(nil, "▲", "Subir el archivo seleccionado", botonNormal, colTarjeta, func() { a.move(-1) }),
+										nb(nil, "▼", "Bajar el archivo seleccionado", botonNormal, colTarjeta, func() { a.move(1) }),
+										nb(nil, "Quitar", "Quitar el archivo seleccionado", botonNormal, colTarjeta, a.onRemove),
+										nb(nil, "Limpiar", "Limpiar la lista", botonNormal, colTarjeta, a.onClear),
 										HSpacer{},
-										Label{Text: "Arrastra para ordenar", Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
+										Label{Text: "Arrastra para ordenar · F1: atajos", Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
 									},
 								},
 								ListBox{
@@ -223,11 +228,11 @@ func main() {
 									Layout: HBox{Margins: Margins{Left: 10, Top: 8, Right: 10, Bottom: 8}, Spacing: 6},
 									Children: []Widget{
 										HSpacer{},
-										nav(&a.btnFst, "|◀", func() { a.goGlobal(0) }),
-										nav(&a.btnPrev, "◀", func() { a.step(-1) }),
-										Label{AssignTo: &a.pvPos, MinSize: Size{Width: 280}, TextAlignment: AlignCenter, TextColor: colTexto},
-										nav(&a.btnNext, "▶", func() { a.step(1) }),
-										nav(&a.btnLst, "▶|", func() { a.goGlobal(a.totalPages() - 1) }),
+										nav(&a.btnFst, "|◀", "Primera página del resultado", func() { a.goGlobal(0) }),
+										nav(&a.btnPrev, "◀", "Página anterior de la vista previa", func() { a.step(-1) }),
+										Label{AssignTo: &a.pvPos, MinSize: Size{Width: 220}, TextAlignment: AlignCenter, TextColor: colTexto},
+										nav(&a.btnNext, "▶", "Página siguiente de la vista previa", func() { a.step(1) }),
+										nav(&a.btnLst, "▶|", "Última página del resultado", func() { a.goGlobal(a.totalPages() - 1) }),
 										HSpacer{},
 									},
 								},
@@ -241,7 +246,7 @@ func main() {
 							ImageView{AssignTo: &a.actIV, Mode: ImageViewModeIdeal, OnMouseUp: a.onClickAct},
 							Label{AssignTo: &a.status, Text: "0 archivos", TextColor: colGris},
 							HSpacer{},
-							nb(&a.btnUnir, "Unir PDF", botonPrincipal, colFondo, a.onMerge),
+							nb(&a.btnUnir, "Unir PDF", "Unir PDF", botonPrincipal, colFondo, a.onMerge),
 						},
 					},
 					Composite{
@@ -268,6 +273,7 @@ func main() {
 	for _, b := range a.botones {
 		b.iniciar()
 	}
+	a.instalarAtajos()
 	a.updatePreview()
 	// Icono de la ventana (barra de título y barra de tareas): el mismo que lleva el .exe.
 	if ico, err := walk.NewIconFromResource("APP"); err == nil {
