@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "6.0.2"
-	version    = "Beta 6.0.2"
+	versionNum = "6.0.3"
+	version    = "Beta 6.0.3"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -91,9 +91,11 @@ type app struct {
 	bitmap           *walk.Bitmap
 
 	// Arrastrar para reordenar (ver arrastrar.go).
-	arrDesde    int // fila pulsada, -1 si ninguna
-	arrastrando bool
-	filaHover   int // fila bajo el ratón (-1: ninguna), ver filas.go
+	arrDesde     int // fila pulsada, -1 si ninguna
+	arrHasta     int // fila destino mientras se arrastra, -1 si ninguna
+	arrastrando  bool
+	arrCancelado bool // se pulsó Esc: ignorar el ratón hasta soltar el botón
+	filaHover    int  // fila bajo el ratón (-1: ninguna), ver filas.go
 
 	// Indicador de actualización (ver actualizar.go).
 	actIV     *walk.ImageView
@@ -117,6 +119,7 @@ func main() {
 		model:    &fileModel{pages: map[string]int{}, errs: map[string]string{}},
 		curFile:  -1,
 		arrDesde: -1,
+		arrHasta: -1,
 		conv:     conversor.NuevaCache(),
 	}
 
@@ -205,9 +208,6 @@ func main() {
 									Model:                 a.model,
 									ItemStyler:            &estiloFilas{a: a},
 									OnCurrentIndexChanged: a.onSelect,
-									OnMouseDown:           a.onListaMouseDown,
-									OnMouseMove:           a.onListaMouseMove,
-									OnMouseUp:             a.onListaMouseUp,
 								},
 							),
 							// Vista previa.

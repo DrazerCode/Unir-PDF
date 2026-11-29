@@ -1,4 +1,4 @@
-# Unir PDF (Beta 6.0.2)
+# Unir PDF (Beta 6.0.3)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes JPG y PNG en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
@@ -10,7 +10,7 @@ Interfaz con la paleta del icono: cabecera azul, lista y vista previa en tarjeta
 1. Abre `UnirPDF.exe`.
 2. Añade PDF o imágenes JPG/JPEG/PNG con **Añadir...**, una carpeta completa con **Agregar carpeta...** (se abre en el Escritorio), o arrastra archivos o carpetas a la ventana.
    Los PDF de una carpeta se añaden en orden natural (`doc2.pdf` antes que `doc10.pdf`).
-3. Ordénalos **arrastrándolos con el ratón** dentro de la lista, o con **Subir ▲ / Bajar ▼** y quita los que sobren con **Quitar**.
+3. Ordénalos **arrastrándolos con el ratón** dentro de la lista (una línea azul marca dónde caerá; Esc cancela), o con **Subir ▲ / Bajar ▼** y quita los que sobren con **Quitar**.
    Las imágenes JPG/JPEG/PNG se convierten a PDF automáticamente, sin pasos extra: cada foto ocupa una hoja A4
    (vertical u horizontal según la foto), centrada, y las fotos de móvil se enderezan según su orientación EXIF.
    Las zonas transparentes de los PNG quedan en blanco.

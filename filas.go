@@ -131,6 +131,25 @@ func (a *app) pintarFila(c *walk.Canvas, i int, r walk.Rectangle, dpi int) {
 	c.DrawTextPixels(carpetaCorta(p), fuentePeq, colGris,
 		walk.Rectangle{X: x, Y: r.Y + mitad + px(1, dpi), Width: wTexto, Height: mitad - px(5, dpi)},
 		walk.TextLeft|walk.TextTop|walk.TextSingleLine|walk.TextPathEllipsis)
+
+	// Línea de destino al arrastrar (ver arrastrar.go).
+	if dibujar, arriba := a.lineaInsercion(i); dibujar {
+		grosor, d := px(3, dpi), px(9, dpi)
+		y := r.Y
+		if !arriba {
+			y = r.Y + r.Height - grosor
+		}
+		rectRedondeado(c, walk.Rectangle{X: r.X + px(10, dpi), Y: y, Width: r.Width - px(20, dpi), Height: grosor}, grosor, colAzul, nil)
+		yc := y + grosor/2 - d/2
+		if yc < r.Y {
+			yc = r.Y
+		} else if yc+d > r.Y+r.Height {
+			yc = r.Y + r.Height - d
+		}
+		conPincel(colAzul, func(b walk.Brush) error {
+			return c.FillEllipsePixels(b, walk.Rectangle{X: r.X + px(6, dpi), Y: yc, Width: d, Height: d})
+		})
+	}
 }
 
 // quitarBordeLista elimina el borde hundido clásico de la lista de Windows.
@@ -185,8 +204,20 @@ func wndProcLista(hwnd win.HWND, msg uint32, wp, lp uintptr) uintptr {
 			// enteras en dibujarFila. Borrar todo causaba otro destello.
 			a.borrarFondoLista(win.HDC(wp))
 			return 1
+		case win.WM_LBUTTONDOWN:
+			a.arrastreDown(int(int16(lp&0xFFFF)), int(int16((lp>>16)&0xFFFF)))
 		case win.WM_MOUSEMOVE:
-			a.ratonSobreLista(int(int16(lp&0xFFFF)), int(int16((lp>>16)&0xFFFF)))
+			x, y := int(int16(lp&0xFFFF)), int(int16((lp>>16)&0xFFFF))
+			if a.arrastreMove(x, y, wp&win.MK_LBUTTON != 0) {
+				return 0 // arrastrando: que la lista no mueva la selección
+			}
+			a.ratonSobreLista(x, y)
+		case win.WM_LBUTTONUP:
+			a.arrastreUp(int(int16(lp&0xFFFF)), int(int16((lp>>16)&0xFFFF)))
+		case win.WM_KEYDOWN:
+			if wp == win.VK_ESCAPE && a.cancelarArrastre() {
+				return 0
+			}
 		case win.WM_MOUSELEAVE:
 			a.setFilaHover(-1)
 		}
