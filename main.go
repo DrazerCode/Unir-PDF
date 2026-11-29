@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "5.2.1"
-	version    = "Beta 5.2.1"
+	versionNum = "6.0.0"
+	version    = "Beta 6.0"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -68,11 +68,17 @@ type app struct {
 	model   *fileModel
 	iv      *walk.ImageView
 	pvTitle *walk.Label
+	pvInfo  *walk.Label
 	pvPos   *walk.Label
-	btnPrev *walk.PushButton
-	btnNext *walk.PushButton
-	btnFst  *walk.PushButton
-	btnLst  *walk.PushButton
+	btnPrev *boton
+	btnNext *boton
+	btnFst  *boton
+	btnLst  *boton
+	btnUnir *boton
+	botones []*boton // todos, para dibujarlos al arrancar
+
+	cabecera *walk.CustomWidget
+	iconoCab *walk.Icon
 
 	visor    *visor.Visor // nil hasta que PDFium termine de cargar
 	conv     *conversor.Cache
@@ -84,13 +90,13 @@ type app struct {
 	cancelRender     context.CancelFunc
 	bitmap           *walk.Bitmap
 
-	// Botón de actualización (ver actualizar.go).
 	// Arrastrar para reordenar (ver arrastrar.go).
 	arrDesde    int // fila pulsada, -1 si ninguna
 	arrastrando bool
 
-	actBtn    *walk.CustomWidget
-	actFont   *walk.Font
+	// Indicador de actualización (ver actualizar.go).
+	actIV     *walk.ImageView
+	actBmp    *walk.Bitmap
 	actEstado estadoAct
 	actTexto  string
 	actInfo   *actualizador.Info
@@ -113,109 +119,141 @@ func main() {
 		conv:     conversor.NuevaCache(),
 	}
 
-	navBtn := func(assign **walk.PushButton, text string, f func()) PushButton {
-		return PushButton{AssignTo: assign, Text: text, MaxSize: Size{Width: 40}, Enabled: false, OnClicked: f}
+	crearFuentes()
+
+	// Botones planos (ver boton.go).
+	nb := func(dst **boton, texto string, estilo estiloBoton, fondo walk.Color, f func()) ImageView {
+		b := nuevoBoton(texto, estilo, fondo, f)
+		if dst != nil {
+			*dst = b
+		}
+		a.botones = append(a.botones, b)
+		return b.widget()
+	}
+	nav := func(dst **boton, texto string, f func()) ImageView {
+		w := nb(dst, texto, botonNormal, colTarjeta, f)
+		(*dst).anchoMin, (*dst).activo = 40, false
+		return w
+	}
+	// tarjeta: panel blanco con borde fino.
+	tarjeta := func(stretch int, hijos ...Widget) Composite {
+		return Composite{
+			StretchFactor: stretch,
+			Background:    SolidColorBrush{Color: colBorde},
+			Layout:        VBox{Margins: Margins{Left: 1, Top: 1, Right: 1, Bottom: 1}},
+			Children: []Widget{Composite{
+				Background: SolidColorBrush{Color: colTarjeta},
+				Layout:     VBox{MarginsZero: true, Spacing: 0},
+				Children:   hijos,
+			}},
+		}
 	}
 
 	err := MainWindow{
-		AssignTo: &a.mw,
-		Title:    "Unir PDF - " + version,
-		MinSize:  Size{Width: 820, Height: 500},
-		Size:     Size{Width: 1080, Height: 680},
-		Layout:   VBox{},
+		AssignTo:   &a.mw,
+		Title:      "Unir PDF - " + version,
+		MinSize:    Size{Width: 900, Height: 560},
+		Size:       Size{Width: 1180, Height: 740},
+		Font:       Font{Family: "Segoe UI", PointSize: 9},
+		Background: SolidColorBrush{Color: colFondo},
+		Layout:     VBox{MarginsZero: true, Spacing: 0},
 		OnDropFiles: func(files []string) {
 			a.addFiles(files)
 		},
 		Children: []Widget{
-			Label{Text: "Añade PDF o imágenes JPG/PNG, o una carpeta (también arrastrándolos aquí), ordénalos y pulsa \"Unir PDF\". A la derecha ves cómo quedará el resultado."},
-			HSplitter{
-				// La lista y el visor se quedan con todo el alto sobrante. Sin esto,
-				// la librería reparte el sobrante a partes iguales con la fila del
-				// indicador (que también "quiere crecer") y lo que esta no usa queda vacío.
+			// Cabecera (alto fijo).
+			CustomWidget{
+				AssignTo:            &a.cabecera,
+				MinSize:             Size{Height: altoCabecera},
+				MaxSize:             Size{Height: altoCabecera},
+				InvalidatesOnResize: true,
+				PaintPixels:         a.pintarCabecera,
+			},
+			// Cuerpo. StretchFactor alto: se queda con todo el alto sobrante
+			// (la cabecera también "quiere crecer", pero su alto es fijo).
+			Composite{
 				StretchFactor: 1000,
+				Layout:        VBox{Margins: Margins{Left: 16, Top: 14, Right: 16, Bottom: 6}, Spacing: 10},
 				Children: []Widget{
-					// Columna izquierda: lista y botones.
-					Composite{
-						StretchFactor: 5,
-						Layout:        HBox{MarginsZero: true},
+					HSplitter{
+						StretchFactor: 1000,
+						HandleWidth:   14,
 						Children: []Widget{
-							ListBox{
-								AssignTo:              &a.lb,
-								Model:                 a.model,
-								OnCurrentIndexChanged: a.onSelect,
-								OnMouseDown:           a.onListaMouseDown,
-								OnMouseMove:           a.onListaMouseMove,
-								OnMouseUp:             a.onListaMouseUp,
-							},
-							Composite{
-								Layout: VBox{MarginsZero: true},
-								Children: []Widget{
-									PushButton{Text: "Añadir...", OnClicked: a.onAdd},
-									PushButton{Text: "Agregar carpeta...", OnClicked: a.onAddFolder},
-									PushButton{Text: "Quitar", OnClicked: a.onRemove},
-									PushButton{Text: "Subir ▲", OnClicked: func() { a.move(-1) }},
-									PushButton{Text: "Bajar ▼", OnClicked: func() { a.move(1) }},
-									PushButton{Text: "Limpiar", OnClicked: a.onClear},
-									VSpacer{},
+							// Lista de archivos.
+							tarjeta(5,
+								Composite{
+									Layout: HBox{Margins: Margins{Left: 10, Top: 10, Right: 12, Bottom: 10}, Spacing: 6},
+									Children: []Widget{
+										nb(nil, "+ Añadir", botonPrimario, colTarjeta, a.onAdd),
+										nb(nil, "Agregar carpeta", botonNormal, colTarjeta, a.onAddFolder),
+										nb(nil, "▲", botonNormal, colTarjeta, func() { a.move(-1) }),
+										nb(nil, "▼", botonNormal, colTarjeta, func() { a.move(1) }),
+										nb(nil, "Quitar", botonNormal, colTarjeta, a.onRemove),
+										nb(nil, "Limpiar", botonNormal, colTarjeta, a.onClear),
+										HSpacer{},
+										Label{Text: "Arrastra para ordenar", Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
+									},
 								},
-							},
+								ListBox{
+									AssignTo:              &a.lb,
+									Model:                 a.model,
+									ItemStyler:            &estiloFilas{a: a},
+									OnCurrentIndexChanged: a.onSelect,
+									OnMouseDown:           a.onListaMouseDown,
+									OnMouseMove:           a.onListaMouseMove,
+									OnMouseUp:             a.onListaMouseUp,
+								},
+							),
+							// Vista previa.
+							tarjeta(4,
+								Composite{
+									Layout: HBox{Margins: Margins{Left: 14, Top: 11, Right: 14, Bottom: 11}},
+									Children: []Widget{
+										Label{AssignTo: &a.pvTitle, Text: "Vista previa", Font: Font{Family: "Segoe UI", PointSize: 9, Bold: true}, TextColor: colTexto},
+										HSpacer{},
+										Label{AssignTo: &a.pvInfo, Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
+									},
+								},
+								ImageView{
+									AssignTo:   &a.iv,
+									Mode:       ImageViewModeZoom,
+									Background: SolidColorBrush{Color: colMesa},
+								},
+								Composite{
+									Layout: HBox{Margins: Margins{Left: 10, Top: 8, Right: 10, Bottom: 8}, Spacing: 6},
+									Children: []Widget{
+										HSpacer{},
+										nav(&a.btnFst, "|◀", func() { a.goGlobal(0) }),
+										nav(&a.btnPrev, "◀", func() { a.step(-1) }),
+										Label{AssignTo: &a.pvPos, MinSize: Size{Width: 280}, TextAlignment: AlignCenter, TextColor: colTexto},
+										nav(&a.btnNext, "▶", func() { a.step(1) }),
+										nav(&a.btnLst, "▶|", func() { a.goGlobal(a.totalPages() - 1) }),
+										HSpacer{},
+									},
+								},
+							),
 						},
 					},
-					// Columna derecha: vista previa.
+					// Pie: indicador de actualización, resumen y botón principal.
 					Composite{
-						StretchFactor: 4,
-						Layout:        VBox{MarginsZero: true},
+						Layout: HBox{MarginsZero: true, Spacing: 14},
 						Children: []Widget{
-							Label{AssignTo: &a.pvTitle, Text: "Vista previa", Font: Font{Bold: true}},
-							ImageView{
-								AssignTo:   &a.iv,
-								Mode:       ImageViewModeZoom,
-								Margin:     8,
-								Background: SolidColorBrush{Color: walk.RGB(205, 205, 210)},
-							},
-							Composite{
-								Layout: HBox{MarginsZero: true},
-								Children: []Widget{
-									HSpacer{},
-									navBtn(&a.btnFst, "|◀", func() { a.goGlobal(0) }),
-									navBtn(&a.btnPrev, "◀", func() { a.step(-1) }),
-									Label{AssignTo: &a.pvPos, Text: "", MinSize: Size{Width: 300}, TextAlignment: AlignCenter},
-									navBtn(&a.btnNext, "▶", func() { a.step(1) }),
-									navBtn(&a.btnLst, "▶|", func() { a.goGlobal(a.totalPages() - 1) }),
-									HSpacer{},
-								},
-							},
+							ImageView{AssignTo: &a.actIV, Mode: ImageViewModeIdeal, OnMouseUp: a.onClickAct},
+							Label{AssignTo: &a.status, Text: "0 archivos", TextColor: colGris},
+							HSpacer{},
+							nb(&a.btnUnir, "Unir PDF", botonPrincipal, colFondo, a.onMerge),
 						},
 					},
-				},
-			},
-			Composite{
-				Layout: HBox{MarginsZero: true},
-				Children: []Widget{
-					Label{AssignTo: &a.status, Text: "0 archivos"},
-					HSpacer{},
-					PushButton{Text: "Unir PDF", MinSize: Size{Width: 120, Height: 32}, OnClicked: a.onMerge},
-				},
-			},
-			Composite{
-				// Alto fijo para la fila del indicador de actualización.
-				MaxSize: Size{Height: 16},
-				Layout:  HBox{MarginsZero: true},
-				Children: []Widget{
-					CustomWidget{
-						AssignTo:            &a.actBtn,
-						MinSize:             Size{Width: 150, Height: 14},
-						MaxSize:             Size{Width: 150, Height: 14},
-						ClearsBackground:    true,
-						InvalidatesOnResize: true,
-						PaintPixels:         a.pintarBotonAct,
-						OnMouseDown:         a.onClickAct,
-					},
-					HSpacer{},
-					Label{
-						Text:      "APP desarrollada por TMO Martin Paves Ibaceta",
-						Font:      Font{PointSize: 7},
-						TextColor: walk.RGB(110, 110, 110),
+					Composite{
+						Layout: HBox{MarginsZero: true},
+						Children: []Widget{
+							HSpacer{},
+							Label{
+								Text:      "APP desarrollada por TMO Martin Paves Ibaceta",
+								Font:      Font{Family: "Segoe UI", PointSize: 7},
+								TextColor: walk.RGB(138, 148, 166),
+							},
+						},
 					},
 				},
 			},
@@ -226,6 +264,10 @@ func main() {
 		return
 	}
 
+	quitarBordeLista(a.lb)
+	for _, b := range a.botones {
+		b.iniciar()
+	}
 	a.updatePreview()
 	// Icono de la ventana (barra de título y barra de tareas): el mismo que lleva el .exe.
 	if ico, err := walk.NewIconFromResource("APP"); err == nil {
@@ -585,6 +627,7 @@ func (a *app) updatePreview() {
 		a.curPage = 0
 	}
 
+	a.pvInfo.SetText("")
 	setNav := func(prev, next bool) {
 		a.btnFst.SetEnabled(prev)
 		a.btnPrev.SetEnabled(prev)
@@ -611,7 +654,8 @@ func (a *app) updatePreview() {
 	}
 
 	path := a.model.paths[a.curFile]
-	a.pvTitle.SetText(fmt.Sprintf("%d. %s", a.curFile+1, filepath.Base(path)))
+	a.pvTitle.SetText("Vista previa · " + filepath.Base(path))
+	a.pvInfo.SetText(fmt.Sprintf("Archivo %d de %d", a.curFile+1, len(a.model.paths)))
 
 	if e, bad := a.model.errs[path]; bad {
 		blank(a.pvTitle.Text(), "(!) No se puede mostrar: "+e)
@@ -654,7 +698,8 @@ func (a *app) updatePreview() {
 				a.setImage(nil)
 				return
 			}
-			bmp, err := walk.NewBitmapFromImageForDPI(img, 96)
+			// La página sobre la "mesa" gris azulada, con sombra suave.
+			bmp, err := walk.NewBitmapFromImageForDPI(visor.Enmarcar(img, mesaRGBA, 48), 96)
 			if err != nil {
 				return
 			}
@@ -716,6 +761,7 @@ func (a *app) onMerge() {
 	}
 
 	a.status.SetText("Uniendo...")
+	a.btnUnir.SetText("Uniendo…")
 	a.mw.SetEnabled(false)
 	inputs := append([]string(nil), a.model.paths...)
 
@@ -723,6 +769,7 @@ func (a *app) onMerge() {
 		err := unir(a.conv, inputs, out)
 		a.mw.Synchronize(func() {
 			a.mw.SetEnabled(true)
+			a.btnUnir.SetText("Unir PDF")
 			a.updateStatus()
 			if err != nil {
 				os.Remove(out)

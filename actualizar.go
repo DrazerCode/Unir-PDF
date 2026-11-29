@@ -1,7 +1,7 @@
 package main
 
-// Indicador de actualización (esquina inferior izquierda): un punto de color
-// con un texto corto.
+// Indicador de actualización (abajo a la izquierda): un punto de color con un
+// texto corto, dibujado como imagen de tamaño fijo.
 //   verde    = "Actualizado" (clic: volver a comprobar)
 //   amarillo = "Actualizar a Beta X" (clic: descargarla, instalarla y reiniciar)
 //   gris     = comprobando, o sin conexión (clic: reintentar)
@@ -31,46 +31,55 @@ const (
 
 const intervaloComprobacion = 6 * time.Hour
 
-// pintarBotonAct dibuja un indicador discreto: un punto de color y un texto
-// corto en letra pequeña.
-func (a *app) pintarBotonAct(c *walk.Canvas, _ walk.Rectangle) error {
-	punto, texto := walk.RGB(170, 170, 170), walk.RGB(110, 110, 110)
+// dibujarIndicador dibuja el punto de color y el texto en una imagen del
+// tamaño justo (un ImageView en modo "ideal", que nunca crece).
+func (a *app) dibujarIndicador() {
+	defer sinPanico()
+	punto, texto := walk.RGB(170, 170, 170), colGris
 	switch a.actEstado {
 	case actAlDia:
 		punto = walk.RGB(40, 160, 70)
 	case actDisponible, actDescargando:
 		punto, texto = walk.RGB(235, 175, 0), walk.RGB(150, 105, 0)
 	}
-	b := a.actBtn.ClientBoundsPixels()
-	dpi := a.actBtn.DPI()
-	d := 9 * dpi / 96 // diámetro del punto
-	brush, err := walk.NewSolidColorBrush(punto)
+	dpi := a.actIV.DPI()
+	d := px(9, dpi) // diámetro del punto
+	sep := px(6, dpi)
+	w := d + sep + medirTexto(a.actTexto, fuentePeq, dpi) + px(2, dpi)
+	h := px(20, dpi)
+	bmp, err := walk.NewBitmapForDPI(walk.Size{Width: w, Height: h}, dpi)
 	if err != nil {
-		return err
+		return
 	}
-	defer brush.Dispose()
-	if err := c.FillEllipsePixels(brush, walk.Rectangle{X: b.X + 1, Y: b.Y + (b.Height-d)/2, Width: d, Height: d}); err != nil {
-		return err
+	c, err := walk.NewCanvasFromImage(bmp)
+	if err != nil {
+		bmp.Dispose()
+		return
 	}
-	font := a.actFont
-	if font == nil {
-		font = a.actBtn.Font()
+	conPincel(colFondo, func(b walk.Brush) error { return c.FillRectanglePixels(b, walk.Rectangle{Width: w, Height: h}) })
+	conPincel(punto, func(b walk.Brush) error {
+		return c.FillEllipsePixels(b, walk.Rectangle{X: 0, Y: (h - d) / 2, Width: d, Height: d})
+	})
+	c.DrawTextPixels(a.actTexto, fuentePeq, texto, walk.Rectangle{X: d + sep, Y: 0, Width: w - d - sep, Height: h},
+		walk.TextLeft|walk.TextVCenter|walk.TextSingleLine)
+	c.Dispose()
+	a.actIV.SetImage(bmp)
+	if a.actBmp != nil {
+		a.actBmp.Dispose()
 	}
-	tb := walk.Rectangle{X: b.X + d + 6*dpi/96, Y: b.Y, Width: b.Width - d - 6*dpi/96, Height: b.Height}
-	return c.DrawTextPixels(a.actTexto, font, texto, tb, walk.TextLeft|walk.TextVCenter|walk.TextSingleLine|walk.TextEndEllipsis)
+	a.actBmp = bmp
 }
 
 func (a *app) setEstadoAct(e estadoAct, texto, ayuda string) {
 	a.actEstado, a.actTexto = e, texto
-	a.actBtn.SetToolTipText(ayuda)
-	a.actBtn.Invalidate()
+	a.actIV.SetToolTipText(ayuda)
+	a.dibujarIndicador()
 }
 
 // iniciarActualizador limpia restos de una actualización anterior y comprueba
 // si hay versión nueva al arrancar y cada pocas horas.
 func (a *app) iniciarActualizador() {
-	a.actFont, _ = walk.NewFont("Segoe UI", 7, 0)
-	a.actBtn.SetCursor(walk.CursorHand())
+	a.actIV.SetCursor(walk.CursorHand())
 	if exe, err := ejecutable(); err == nil {
 		go actualizador.LimpiarAntiguo(exe)
 	}
