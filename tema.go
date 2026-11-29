@@ -24,6 +24,7 @@ var (
 	colGrisClaro = walk.RGB(242, 245, 250)
 	colLinea     = walk.RGB(240, 243, 248)
 	colSelec     = walk.RGB(230, 240, 252)
+	colHover     = walk.RGB(245, 249, 254) // fila bajo el ratón
 	colError     = walk.RGB(180, 35, 24)
 	colErrorBg   = walk.RGB(253, 236, 236)
 	colMesa      = walk.RGB(228, 234, 243) // fondo detrás de la página en la vista previa

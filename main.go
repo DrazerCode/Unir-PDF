@@ -27,8 +27,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "6.0.1"
-	version    = "Beta 6.0.1"
+	versionNum = "6.0.2"
+	version    = "Beta 6.0.2"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -93,6 +93,7 @@ type app struct {
 	// Arrastrar para reordenar (ver arrastrar.go).
 	arrDesde    int // fila pulsada, -1 si ninguna
 	arrastrando bool
+	filaHover   int // fila bajo el ratón (-1: ninguna), ver filas.go
 
 	// Indicador de actualización (ver actualizar.go).
 	actIV     *walk.ImageView
@@ -270,6 +271,7 @@ func main() {
 	}
 
 	quitarBordeLista(a.lb)
+	a.instalarDibujoFilas()
 	for _, b := range a.botones {
 		b.iniciar()
 	}
@@ -515,10 +517,15 @@ func (a *app) countPages() {
 				} else {
 					a.model.pages[p] = n
 				}
-				a.navigating = true // conservar la página que se está viendo
-				a.model.PublishItemsReset()
-				a.lb.SetCurrentIndex(a.curFile)
-				a.navigating = false
+				// Redibujar solo la fila de ese archivo (recargar toda la lista
+				// la hacía parpadear mientras se contaban las páginas).
+				for i, q := range a.model.paths {
+					if q == p {
+						if r, ok := a.rectFila(i); ok {
+							win.InvalidateRect(a.lb.Handle(), &r, false)
+						}
+					}
+				}
 				a.updateStatus()
 				if a.curFile >= 0 && a.curFile < len(a.model.paths) && a.model.paths[a.curFile] == p {
 					a.updatePreview()
