@@ -1,4 +1,4 @@
-# Unir PDF (Beta 7.0.1)
+# Unir PDF (Beta 7.0.2)
 
 Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes (JPG, PNG, TIFF, WEBP y BMP) en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.

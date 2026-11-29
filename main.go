@@ -30,8 +30,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "7.0.1"
-	version    = "Beta 7.0.1"
+	versionNum = "7.0.2"
+	version    = "Beta 7.0.2"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -299,6 +299,9 @@ func main() {
 	}
 	a.startVisor()
 	a.ind.Iniciar(a.mw)
+	// Abrir maximizada (ocupa toda la pantalla, sin ocultar la barra de tareas).
+	// Al restaurarla vuelve al tamaño normal de 1180 x 740.
+	win.ShowWindow(a.mw.Handle(), win.SW_SHOWMAXIMIZED)
 
 	// Archivos pasados al abrir (o la lista que conservó una actualización).
 	if files := act.ArgumentosIniciales(cfgAct.App); len(files) > 0 {
