@@ -7,8 +7,10 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -27,8 +29,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "6.0.3"
-	version    = "Beta 6.0.3"
+	versionNum = "6.0.4"
+	version    = "Beta 6.0.4"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -83,7 +85,9 @@ type app struct {
 	visor    *visor.Visor // nil hasta que PDFium termine de cargar
 	conv     *conversor.Cache
 	visorErr error
-	counting bool
+	// Se cierra cuando PDFium termina de cargar (bien o con error).
+	visorListo chan struct{}
+	counting   bool
 
 	curFile, curPage int // página mostrada en la vista previa (curFile = -1: ninguna)
 	navigating       bool
@@ -121,6 +125,8 @@ func main() {
 		arrDesde: -1,
 		arrHasta: -1,
 		conv:     conversor.NuevaCache(),
+
+		visorListo: make(chan struct{}),
 	}
 
 	crearFuentes()
@@ -297,6 +303,9 @@ func main() {
 	// proceso colgado e invisible tras cerrar la ventana.
 	hecho := make(chan struct{})
 	go func() {
+		if a.visor != nil {
+			a.visor.SoltarArchivo() // si no, Windows no deja borrar el PDF abierto
+		}
 		a.conv.Borrar()
 		close(hecho)
 	}()
@@ -480,22 +489,46 @@ func (a *app) startVisor() {
 		v, err := visor.Nuevo()
 		a.mw.Synchronize(func() {
 			a.visor, a.visorErr = v, err
+			close(a.visorListo) // a partir de aquí a.visor ya no cambia
 			a.updatePreview()
-			a.countPages()
 		})
 	}()
 }
 
-// countPages cuenta en segundo plano las páginas de los PDF que aún no se conocen.
+// contarUno devuelve las páginas de un archivo lo más rápido posible:
+//   - imágenes: solo se valida la cabecera (siempre es 1 página);
+//   - PDF: se lee el índice interno con pdfcpu; si falla (cifrado, dañado...),
+//     se recurre a PDFium, esperando a que termine de cargar si hace falta.
+func (a *app) contarUno(p string) (int, error) {
+	if conversor.EsImagen(p) {
+		if err := conversor.ValidarImagen(p); err != nil {
+			return 0, err
+		}
+		return 1, nil
+	}
+	if n, err := visor.PaginasRapido(p); err == nil && n > 0 {
+		return n, nil
+	}
+	<-a.visorListo
+	if a.visor == nil {
+		return 0, a.visorErr
+	}
+	return a.visor.Paginas(p)
+}
+
+// countPages cuenta en segundo plano, varios a la vez, las páginas de los
+// archivos que aún no se conocen. No espera a PDFium.
 func (a *app) countPages() {
-	if a.visor == nil || a.counting {
+	if a.counting {
 		return
 	}
 	var pending []string
+	visto := map[string]bool{}
 	for _, p := range a.model.paths {
 		_, ok1 := a.model.pages[p]
 		_, ok2 := a.model.errs[p]
-		if !ok1 && !ok2 {
+		if !ok1 && !ok2 && !visto[p] {
+			visto[p] = true
 			pending = append(pending, p)
 		}
 	}
@@ -503,40 +536,70 @@ func (a *app) countPages() {
 		return
 	}
 	a.counting = true
-	v := a.visor
+
+	trabajos := make(chan string)
+	var wg sync.WaitGroup
+	for w := 0; w < min(4, runtime.NumCPU()); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for p := range trabajos {
+				n, err := a.contarUno(p)
+				a.mw.Synchronize(func() { a.resultadoConteo(p, n, err) })
+			}
+		}()
+	}
 	go func() {
 		for _, p := range pending {
-			n := 0
-			pdf, err := a.conv.PDF(p) // las imágenes se convierten aquí, en segundo plano
-			if err == nil {
-				n, err = v.Paginas(pdf)
-			}
-			a.mw.Synchronize(func() {
-				if err != nil {
-					a.model.errs[p] = err.Error()
-				} else {
-					a.model.pages[p] = n
-				}
-				// Redibujar solo la fila de ese archivo (recargar toda la lista
-				// la hacía parpadear mientras se contaban las páginas).
-				for i, q := range a.model.paths {
-					if q == p {
-						if r, ok := a.rectFila(i); ok {
-							win.InvalidateRect(a.lb.Handle(), &r, false)
-						}
-					}
-				}
-				a.updateStatus()
-				if a.curFile >= 0 && a.curFile < len(a.model.paths) && a.model.paths[a.curFile] == p {
-					a.updatePreview()
-				}
-			})
+			trabajos <- p
 		}
+		close(trabajos)
+		wg.Wait()
 		a.mw.Synchronize(func() {
 			a.counting = false
 			a.updatePreview() // ya se conoce el total de páginas del resultado
 			a.countPages()    // por si se añadieron archivos mientras tanto
+			a.preconvertir()
 		})
+	}()
+}
+
+// resultadoConteo guarda las páginas de p y redibuja solo su fila.
+func (a *app) resultadoConteo(p string, n int, err error) {
+	if err != nil {
+		a.model.errs[p] = err.Error()
+	} else {
+		a.model.pages[p] = n
+	}
+	for i, q := range a.model.paths {
+		if q == p {
+			if r, ok := a.rectFila(i); ok {
+				win.InvalidateRect(a.lb.Handle(), &r, false)
+			}
+		}
+	}
+	a.updateStatus()
+	if a.curFile >= 0 && a.curFile < len(a.model.paths) && a.model.paths[a.curFile] == p {
+		a.updatePreview()
+	}
+}
+
+// preconvertir pasa a PDF, en segundo plano y de una en una, las imágenes de
+// la lista, para que la vista previa y la unión no tengan que esperar.
+func (a *app) preconvertir() {
+	var imgs []string
+	for _, p := range a.model.paths {
+		if _, bad := a.model.errs[p]; conversor.EsImagen(p) && !bad {
+			imgs = append(imgs, p)
+		}
+	}
+	if len(imgs) == 0 {
+		return
+	}
+	go func() {
+		for _, p := range imgs {
+			a.conv.PDF(p) // queda en la caché; si ya estaba, no hace nada
+		}
 	}()
 }
 

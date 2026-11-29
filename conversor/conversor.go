@@ -38,6 +38,26 @@ func EsAdmitido(path string) bool {
 	return EsImagen(path) || strings.EqualFold(filepath.Ext(path), ".pdf")
 }
 
+// ValidarImagen comprueba, leyendo solo la cabecera, que el archivo es un JPEG
+// o PNG válido. Una imagen siempre ocupa 1 página.
+func ValidarImagen(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := jpeg.DecodeConfig(f); err == nil {
+		return nil
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	if _, err := png.DecodeConfig(f); err == nil {
+		return nil
+	}
+	return errors.New("no es una imagen JPG o PNG válida")
+}
+
 // ImagenAPDF convierte la imagen src (JPEG o PNG) en un PDF de una página A4
 // en dst. La hoja se pone vertical u horizontal según la forma de la imagen,
 // la imagen se centra ocupando el 95 % de la hoja, se respeta la orientación

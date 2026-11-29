@@ -36,7 +36,7 @@ type Visor struct {
 	openPath string
 	openMod  time.Time
 	openDoc  references.FPDF_DOCUMENT
-	openData []byte
+	openFile *os.File // abierto mientras el documento lo esté: PDFium lee por partes
 }
 
 // Nuevo inicializa PDFium. La primera vez tarda unos segundos (compila el
@@ -82,7 +82,8 @@ func (v *Visor) Cerrar() {
 func (v *Visor) closeDoc() {
 	if v.openPath != "" {
 		v.inst.FPDF_CloseDocument(&requests.FPDF_CloseDocument{Document: v.openDoc})
-		v.openPath, v.openData = "", nil
+		v.openFile.Close()
+		v.openPath, v.openFile = "", nil
 	}
 }
 
@@ -96,16 +97,27 @@ func (v *Visor) open(path string) (references.FPDF_DOCUMENT, error) {
 		return v.openDoc, nil
 	}
 	v.closeDoc()
-	data, err := os.ReadFile(path)
+	// PDFium lee del archivo solo lo que necesita (antes se cargaba entero:
+	// un escaneo de 165 MB tardaba 5,8 s en abrirse; así, milisegundos).
+	f, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	doc, err := v.inst.OpenDocument(&requests.OpenDocument{File: &data})
+	doc, err := v.inst.OpenDocument(&requests.OpenDocument{FileReader: f, FileReaderSize: st.Size()})
 	if err != nil {
+		f.Close()
 		return "", traducir(err)
 	}
-	v.openPath, v.openMod, v.openDoc, v.openData = path, st.ModTime(), doc.Document, data
+	v.openPath, v.openMod, v.openDoc, v.openFile = path, st.ModTime(), doc.Document, f
 	return doc.Document, nil
+}
+
+// SoltarArchivo cierra el documento abierto (y su archivo), p. ej. antes de
+// borrar los PDF temporales al salir.
+func (v *Visor) SoltarArchivo() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.closeDoc()
 }
 
 // Paginas devuelve el número de páginas del PDF.
