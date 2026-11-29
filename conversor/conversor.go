@@ -1,5 +1,8 @@
-// Package conversor transforma imágenes JPEG y PNG en PDF de una página para poder
-// unirlas junto a los demás PDF.
+// Package conversor transforma imágenes (JPEG, PNG, TIFF, WEBP y BMP) en PDF
+// para poder unirlas junto a los demás PDF, y gira PDF e imágenes.
+//
+// JPEG y PNG sin girar siguen exactamente el mismo camino que en versiones
+// anteriores (ImagenAPDF); los formatos nuevos y los giros usan ImagenAPDFGeneral.
 package conversor
 
 import (
@@ -24,22 +27,24 @@ import (
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
-// EsImagen indica si la ruta es una imagen admitida (JPG, JPEG o PNG) por su extensión.
-func EsImagen(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".jpg", ".jpeg", ".png":
-		return true
-	}
-	return false
+// Extensiones de imagen admitidas.
+var extImagen = map[string]bool{
+	".jpg": true, ".jpeg": true, ".png": true,
+	".tif": true, ".tiff": true, ".webp": true, ".bmp": true,
 }
 
-// EsAdmitido indica si la app acepta el archivo (PDF, JPG/JPEG o PNG).
+// EsImagen indica si la ruta es una imagen admitida, por su extensión.
+func EsImagen(path string) bool {
+	return extImagen[strings.ToLower(filepath.Ext(path))]
+}
+
+// EsAdmitido indica si la app acepta el archivo (PDF o imagen admitida).
 func EsAdmitido(path string) bool {
 	return EsImagen(path) || strings.EqualFold(filepath.Ext(path), ".pdf")
 }
 
 // ValidarImagen comprueba, leyendo solo la cabecera, que el archivo es un JPEG
-// o PNG válido. Una imagen siempre ocupa 1 página.
+// o PNG válido. (Para todos los formatos, usar PaginasImagen.)
 func ValidarImagen(path string) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -231,17 +236,24 @@ type Cache struct {
 
 func NuevaCache() *Cache { return &Cache{m: map[string]string{}} }
 
-// PDF devuelve un PDF equivalente a path: el propio archivo si ya es PDF, o la
-// imagen convertida (convirtiéndola la primera vez).
-func (c *Cache) PDF(path string) (string, error) {
-	if !EsImagen(path) {
+// PDF devuelve un PDF equivalente a path girado los grados indicados
+// (sentido horario: 0, 90, 180 o 270):
+//   - PDF sin girar: el propio archivo (como siempre).
+//   - JPG/PNG sin girar: ImagenAPDF, exactamente como en versiones anteriores.
+//   - Formatos nuevos (TIFF, WEBP, BMP) o cualquier giro: ImagenAPDFGeneral
+//     o GirarPDF.
+//
+// Cada resultado se guarda en la caché y no se repite.
+func (c *Cache) PDF(path string, grados int) (string, error) {
+	grados = (grados%360 + 360) % 360
+	if !EsImagen(path) && grados == 0 {
 		return path, nil
 	}
 	st, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
-	key := fmt.Sprintf("%s|%d|%d", path, st.Size(), st.ModTime().UnixNano())
+	key := fmt.Sprintf("%s|%d|%d|%d", path, st.Size(), st.ModTime().UnixNano(), grados)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -255,11 +267,30 @@ func (c *Cache) PDF(path string) (string, error) {
 	}
 	c.n++
 	out := filepath.Join(c.dir, fmt.Sprintf("imagen%04d.pdf", c.n))
-	if err := ImagenAPDF(path, out); err != nil {
+	switch {
+	case !EsImagen(path):
+		err = GirarPDF(path, out, grados)
+	case grados == 0 && esJPEGoPNG(path):
+		err = ImagenAPDF(path, out) // camino de siempre
+	default:
+		err = ImagenAPDFGeneral(path, out, grados)
+	}
+	if err != nil {
 		return "", err
 	}
 	c.m[key] = out
 	return out, nil
+}
+
+// esJPEGoPNG mira el contenido (no la extensión) del archivo.
+func esJPEGoPNG(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	fm := detectar(leerCabecera(f))
+	return fm == fJPEG || fm == fPNG
 }
 
 // Borrar elimina los PDF temporales.

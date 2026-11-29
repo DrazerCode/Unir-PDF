@@ -25,6 +25,8 @@ func init() {
 		{walk.ModControl | walk.ModShift, walk.KeyO, "Ctrl+Shift+O", "Agregar carpeta", (*app).onAddFolder},
 		{walk.ModControl, walk.KeyUp, "Ctrl+↑", "Subir el archivo seleccionado", func(a *app) { a.move(-1) }},
 		{walk.ModControl, walk.KeyDown, "Ctrl+↓", "Bajar el archivo seleccionado", func(a *app) { a.move(1) }},
+		{walk.ModControl, walk.KeyR, "Ctrl+R", "Girar a la derecha", func(a *app) { a.girar(90) }},
+		{walk.ModControl | walk.ModShift, walk.KeyR, "Ctrl+Shift+R", "Girar a la izquierda", func(a *app) { a.girar(-90) }},
 		{0, walk.KeyDelete, "Supr", "Quitar el archivo seleccionado", (*app).onRemove},
 		{walk.ModControl, walk.KeyDelete, "Ctrl+Supr", "Limpiar la lista", (*app).limpiarConfirmando},
 		{0, walk.KeyPrior, "Re Pág", "Página anterior de la vista previa", func(a *app) { a.step(-1) }},

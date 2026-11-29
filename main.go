@@ -29,8 +29,8 @@ import (
 
 // versionNum se compara con la versión publicada en GitHub; version es el nombre visible.
 const (
-	versionNum = "6.0.4"
-	version    = "Beta 6.0.4"
+	versionNum = "7.0.0"
+	version    = "Beta 7.0"
 )
 
 // Tamaño máximo con el que se dibuja cada página; la vista la ajusta al panel.
@@ -42,6 +42,7 @@ type fileModel struct {
 	paths []string
 	pages map[string]int    // páginas por ruta (ausente = aún sin contar)
 	errs  map[string]string // ruta -> motivo por el que no se puede leer
+	giro  map[string]int    // ruta -> grados de giro en sentido horario (0, 90, 180, 270)
 }
 
 func (m *fileModel) ItemCount() int { return len(m.paths) }
@@ -120,7 +121,7 @@ func init() {
 
 func main() {
 	a := &app{
-		model:    &fileModel{pages: map[string]int{}, errs: map[string]string{}},
+		model:    &fileModel{pages: map[string]int{}, errs: map[string]string{}, giro: map[string]int{}},
 		curFile:  -1,
 		arrDesde: -1,
 		arrHasta: -1,
@@ -203,10 +204,11 @@ func main() {
 										nb(nil, "Agregar carpeta", "Agregar carpeta", botonNormal, colTarjeta, a.onAddFolder),
 										nb(nil, "▲", "Subir el archivo seleccionado", botonNormal, colTarjeta, func() { a.move(-1) }),
 										nb(nil, "▼", "Bajar el archivo seleccionado", botonNormal, colTarjeta, func() { a.move(1) }),
+										nb(nil, "Girar 90°", "Girar a la derecha", botonNormal, colTarjeta, func() { a.girar(90) }),
 										nb(nil, "Quitar", "Quitar el archivo seleccionado", botonNormal, colTarjeta, a.onRemove),
-										nb(nil, "Limpiar", "Limpiar la lista", botonNormal, colTarjeta, a.onClear),
+										nb(nil, "Limpiar", "Limpiar la lista", botonPeligro, colTarjeta, a.onClear),
 										HSpacer{},
-										Label{Text: "Arrastra para ordenar · F1: atajos", Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
+										Label{Text: "F1: atajos", Font: Font{Family: "Segoe UI", PointSize: 8}, TextColor: colGris},
 									},
 								},
 								ListBox{
@@ -362,14 +364,16 @@ func (a *app) addFiles(files []string) {
 	a.refresh(len(a.model.paths) - 1)
 	a.countPages()
 	if skipped > 0 {
-		walk.MsgBox(a.mw, "Aviso", fmt.Sprintf("Se ignoraron %d archivo(s) que no son PDF, JPG ni PNG.", skipped), walk.MsgBoxIconWarning)
+		walk.MsgBox(a.mw, "Aviso", fmt.Sprintf("Se ignoraron %d archivo(s) que no son PDF ni imágenes admitidas (JPG, PNG, TIFF, WEBP, BMP).", skipped), walk.MsgBoxIconWarning)
 	}
 }
 
 func (a *app) onAdd() {
 	dlg := &walk.FileDialog{
-		Title:  "Selecciona archivos PDF o imágenes JPG/PNG",
-		Filter: "PDF e imágenes (*.pdf;*.jpg;*.jpeg;*.png)|*.pdf;*.jpg;*.jpeg;*.png|Archivos PDF (*.pdf)|*.pdf|Imágenes JPG (*.jpg;*.jpeg)|*.jpg;*.jpeg|Imágenes PNG (*.png)|*.png",
+		Title: "Selecciona archivos PDF o imágenes",
+		Filter: "PDF e imágenes (*.pdf;*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.webp;*.bmp)|*.pdf;*.jpg;*.jpeg;*.png;*.tif;*.tiff;*.webp;*.bmp" +
+			"|Archivos PDF (*.pdf)|*.pdf|Imágenes JPG (*.jpg;*.jpeg)|*.jpg;*.jpeg|Imágenes PNG (*.png)|*.png" +
+			"|Imágenes TIFF (*.tif;*.tiff)|*.tif;*.tiff|Imágenes WEBP (*.webp)|*.webp|Imágenes BMP (*.bmp)|*.bmp",
 	}
 	if ok, err := dlg.ShowOpenMultiple(a.mw); err != nil || !ok {
 		return
@@ -378,7 +382,7 @@ func (a *app) onAdd() {
 }
 
 func (a *app) onAddFolder() {
-	const titulo = "Selecciona una carpeta con archivos PDF, JPG o PNG"
+	const titulo = "Selecciona una carpeta con archivos PDF o imágenes"
 	// Selector moderno de Windows, abierto en el Escritorio.
 	dir, ok, err := selector.Carpeta(uintptr(a.mw.Handle()), titulo, selector.Escritorio())
 	if err != nil { // si no está disponible, el selector clásico
@@ -393,7 +397,7 @@ func (a *app) onAddFolder() {
 	}
 	found := pdfsInFolder(dir)
 	if len(found) == 0 {
-		walk.MsgBox(a.mw, "Agregar carpeta", "La carpeta seleccionada no contiene archivos PDF, JPG ni PNG.", walk.MsgBoxIconInformation)
+		walk.MsgBox(a.mw, "Agregar carpeta", "La carpeta seleccionada no contiene archivos PDF ni imágenes admitidas.", walk.MsgBoxIconInformation)
 		return
 	}
 	a.addFiles(found)
@@ -501,10 +505,7 @@ func (a *app) startVisor() {
 //     se recurre a PDFium, esperando a que termine de cargar si hace falta.
 func (a *app) contarUno(p string) (int, error) {
 	if conversor.EsImagen(p) {
-		if err := conversor.ValidarImagen(p); err != nil {
-			return 0, err
-		}
-		return 1, nil
+		return conversor.PaginasImagen(p) // 1, o varias en un TIFF multipágina
 	}
 	if n, err := visor.PaginasRapido(p); err == nil && n > 0 {
 		return n, nil
@@ -598,7 +599,7 @@ func (a *app) preconvertir() {
 	}
 	go func() {
 		for _, p := range imgs {
-			a.conv.PDF(p) // queda en la caché; si ya estaba, no hace nada
+			a.conv.PDF(p, a.model.giro[p]) // queda en la caché; si ya estaba, no hace nada
 		}
 	}()
 }
@@ -758,9 +759,9 @@ func (a *app) updatePreview() {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancelRender = cancel
-	v, page := a.visor, a.curPage
+	v, page, giro := a.visor, a.curPage, a.model.giro[path]
 	go func() {
-		pdf, err := a.conv.PDF(path)
+		pdf, err := a.conv.PDF(path, giro)
 		var img *image.RGBA
 		if err == nil {
 			img, err = v.Dibujar(ctx, pdf, page, renderW, renderH)
@@ -799,8 +800,8 @@ func (a *app) setImage(bmp *walk.Bitmap) {
 // ---------- Unir ----------
 
 func (a *app) onMerge() {
-	if len(a.model.paths) == 0 || (len(a.model.paths) == 1 && !conversor.EsImagen(a.model.paths[0])) {
-		walk.MsgBox(a.mw, "Unir PDF", "Añade al menos dos archivos (o una imagen JPG/PNG para convertirla a PDF).", walk.MsgBoxIconInformation)
+	if len(a.model.paths) == 0 || (len(a.model.paths) == 1 && !conversor.EsImagen(a.model.paths[0]) && a.model.giro[a.model.paths[0]] == 0) {
+		walk.MsgBox(a.mw, "Unir PDF", "Añade al menos dos archivos (o una imagen, o un PDF girado, para convertirlo).", walk.MsgBoxIconInformation)
 		return
 	}
 	if bad := a.badCount(); bad > 0 {
@@ -840,9 +841,13 @@ func (a *app) onMerge() {
 	a.btnUnir.SetText("Uniendo…")
 	a.mw.SetEnabled(false)
 	inputs := append([]string(nil), a.model.paths...)
+	giros := make([]int, len(inputs))
+	for i, p := range inputs {
+		giros[i] = a.model.giro[p]
+	}
 
 	go func() {
-		err := unir(a.conv, inputs, out)
+		err := unir(a.conv, inputs, giros, out)
 		a.mw.Synchronize(func() {
 			a.mw.SetEnabled(true)
 			a.btnUnir.SetText("Unir PDF")
@@ -857,17 +862,33 @@ func (a *app) onMerge() {
 	}()
 }
 
-// unir convierte las imágenes a PDF (si aún no lo estaban) y une todo en out.
-func unir(conv *conversor.Cache, inputs []string, out string) error {
+// girar gira el archivo seleccionado (sentido horario; -90 = a la izquierda).
+// El giro se aplica al convertir la imagen (o a todas las páginas del PDF).
+func (a *app) girar(grados int) {
+	i := a.lb.CurrentIndex()
+	if i < 0 || i >= len(a.model.paths) {
+		return
+	}
+	p := a.model.paths[i]
+	a.model.giro[p] = ((a.model.giro[p]+grados)%360 + 360) % 360
+	if r, ok := a.rectFila(i); ok {
+		win.InvalidateRect(a.lb.Handle(), &r, false)
+	}
+	a.updatePreview()
+}
+
+// unir convierte las imágenes a PDF y aplica los giros (si aún no estaba
+// hecho) y une todo en out.
+func unir(conv *conversor.Cache, inputs []string, giros []int, out string) error {
 	pdfs := make([]string, len(inputs))
 	for i, p := range inputs {
-		pdf, err := conv.PDF(p)
+		pdf, err := conv.PDF(p, giros[i])
 		if err != nil {
 			return fmt.Errorf("%s: %v", filepath.Base(p), err)
 		}
 		pdfs[i] = pdf
 	}
-	if len(pdfs) == 1 { // una sola imagen: basta con copiar su PDF
+	if len(pdfs) == 1 { // una sola imagen (o un PDF girado): basta con copiar su PDF
 		data, err := os.ReadFile(pdfs[0])
 		if err != nil {
 			return err

@@ -46,7 +46,7 @@ func (a *app) pintarCabecera(c *walk.Canvas, _ walk.Rectangle) error {
 	c.DrawTextPixels(titulo, fuenteTitulo, blanco, walk.Rectangle{X: x, Y: 0, Width: wt + 2, Height: r.Height},
 		walk.TextLeft|walk.TextVCenter|walk.TextSingleLine)
 	x += wt + px(12, dpi)
-	c.DrawTextPixels("Combina PDF, JPG y PNG en un solo documento", fuentePeq, mezclar(blanco, colAzul, 0.2),
+	c.DrawTextPixels("Combina PDF e imágenes en un solo documento", fuentePeq, mezclar(blanco, colAzul, 0.2),
 		walk.Rectangle{X: x, Y: px(2, dpi), Width: r.Width - x - px(16, dpi), Height: r.Height},
 		walk.TextLeft|walk.TextVCenter|walk.TextSingleLine|walk.TextEndEllipsis)
 	return nil

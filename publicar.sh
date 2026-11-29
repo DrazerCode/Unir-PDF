@@ -27,7 +27,7 @@ v["info"]["0409"]["ProductVersion"] = nombre.replace("Beta ", "") + " beta"
 json.dump(d, open(p, "w"), indent=2)
 PY
 
-go test ./actualizador ./conversor ./nombre
+go test ./actualizador ./conversor ./nombre ./lista ./visor
 "$(go env GOPATH)/bin/go-winres" make --arch amd64
 GOOS=windows GOARCH=amd64 go vet ./...
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui" -o UnirPDF.exe .

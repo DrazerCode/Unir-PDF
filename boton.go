@@ -16,6 +16,7 @@ const (
 	botonNormal    estiloBoton = iota // blanco con borde
 	botonPrimario                     // azul, texto blanco
 	botonPrincipal                    // azul grande ("Unir PDF")
+	botonPeligro                      // rojo (acciones que borran, p. ej. "Limpiar")
 )
 
 type boton struct {
@@ -136,6 +137,11 @@ func (b *boton) dibujar() {
 		cara, texto, borde = colAzul, walk.RGB(255, 255, 255), nil
 		if b.pulsado {
 			cara = colAzulOsc
+		}
+	case botonPeligro:
+		cara, texto, borde = colErrorBg, colError, &colErrorBorde
+		if b.pulsado {
+			cara = colErrorPulsado
 		}
 	default:
 		if b.pulsado {

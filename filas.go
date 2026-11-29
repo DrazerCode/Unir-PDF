@@ -46,6 +46,12 @@ func tipoArchivo(p string) string {
 		return "JPG"
 	case ".png":
 		return "PNG"
+	case ".tif", ".tiff":
+		return "TIFF"
+	case ".webp":
+		return "WEBP"
+	case ".bmp":
+		return "BMP"
 	}
 	return "PDF"
 }
@@ -111,6 +117,9 @@ func (a *app) pintarFila(c *walk.Canvas, i int, r walk.Rectangle, dpi int) {
 		info = fmt.Sprintf("%d págs.", n)
 		if n == 1 {
 			info = "1 pág."
+		}
+		if g := a.model.giro[p]; g != 0 {
+			info += fmt.Sprintf(" · %d°", g)
 		}
 	}
 	wInfo := medirTexto(info, fuentePeq, dpi) + px(16, dpi)

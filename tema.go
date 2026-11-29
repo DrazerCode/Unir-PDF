@@ -27,7 +27,10 @@ var (
 	colHover     = walk.RGB(245, 249, 254) // fila bajo el ratón
 	colError     = walk.RGB(180, 35, 24)
 	colErrorBg   = walk.RGB(253, 236, 236)
-	colMesa      = walk.RGB(228, 234, 243) // fondo detrás de la página en la vista previa
+	// Botón "Limpiar": rojo suave, más intenso al pulsarlo.
+	colErrorBorde   = walk.RGB(240, 170, 165)
+	colErrorPulsado = walk.RGB(250, 212, 210)
+	colMesa         = walk.RGB(228, 234, 243) // fondo detrás de la página en la vista previa
 
 	mesaRGBA = color.RGBA{228, 234, 243, 255}
 )

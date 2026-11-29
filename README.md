@@ -1,6 +1,6 @@
-# Unir PDF (Beta 6.0.4)
+# Unir PDF (Beta 7.0)
 
-Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes JPG y PNG en un solo PDF.
+Aplicación de escritorio para Windows (64 bits) que combina varios PDF e imágenes (JPG, PNG, TIFF, WEBP y BMP) en un solo PDF.
 Un único `UnirPDF.exe` portable: no requiere instalación ni dependencias.
 
 Interfaz con la paleta del icono: cabecera azul, lista y vista previa en tarjetas, filas con etiqueta de tipo
@@ -8,12 +8,13 @@ Interfaz con la paleta del icono: cabecera azul, lista y vista previa en tarjeta
 
 ## Uso
 1. Abre `UnirPDF.exe`.
-2. Añade PDF o imágenes JPG/JPEG/PNG con **Añadir...**, una carpeta completa con **Agregar carpeta...** (se abre en el Escritorio), o arrastra archivos o carpetas a la ventana.
+2. Añade PDF o imágenes (JPG, PNG, TIFF, WEBP, BMP) con **Añadir...**, una carpeta completa con **Agregar carpeta...** (se abre en el Escritorio), o arrastra archivos o carpetas a la ventana.
    Los PDF de una carpeta se añaden en orden natural (`doc2.pdf` antes que `doc10.pdf`).
 3. Ordénalos **arrastrándolos con el ratón** dentro de la lista (una línea azul marca dónde caerá; Esc cancela), o con **Subir ▲ / Bajar ▼** y quita los que sobren con **Quitar**.
-   Las imágenes JPG/JPEG/PNG se convierten a PDF automáticamente, sin pasos extra: cada foto ocupa una hoja A4
+   Las imágenes se convierten a PDF automáticamente, sin pasos extra: cada foto ocupa una hoja A4
    (vertical u horizontal según la foto), centrada, y las fotos de móvil se enderezan según su orientación EXIF.
-   Las zonas transparentes de los PNG quedan en blanco.
+   Las zonas transparentes quedan en blanco. Los TIFF de varias páginas (típicos de escáner) dan una hoja por página.
+   Con **Girar 90°** (o Ctrl+R / Ctrl+Shift+R) se gira el archivo seleccionado: imágenes y todas las páginas de un PDF.
 4. Revisa a la derecha la **vista previa** del resultado: al elegir un archivo se muestra su primera página y con
    ◀ ▶ recorres página a página todo el documento final, pasando de un archivo al siguiente.
    Los archivos dañados o protegidos con contraseña se marcan con (!).
@@ -33,6 +34,7 @@ También puedes soltar varios PDF directamente sobre el icono del `.exe`.
 | Ctrl+Shift+O | Agregar carpeta |
 | ↑ / ↓ | Moverse por la lista |
 | Ctrl+↑ / Ctrl+↓ | Subir / bajar el archivo seleccionado |
+| Ctrl+R / Ctrl+Shift+R | Girar el archivo seleccionado a la derecha / izquierda |
 | Supr | Quitar el archivo seleccionado |
 | Ctrl+Supr | Limpiar la lista (pide confirmación) |
 | Re Pág / Av Pág | Página anterior / siguiente de la vista previa |
